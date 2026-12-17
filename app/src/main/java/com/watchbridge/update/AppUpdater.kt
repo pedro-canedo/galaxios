@@ -46,7 +46,7 @@ object AppUpdater {
     const val ENABLED = true
 
     /** owner/name of the GitHub repo whose releases carry the APK. */
-    const val GITHUB_REPO = "sherifrahim/galaxios"
+    const val GITHUB_REPO = "pedro-canedo/galaxios"
     private const val LATEST_RELEASE_URL = "https://api.github.com/repos/$GITHUB_REPO/releases/latest"
 
     private const val NETWORK_TIMEOUT_MS = 15_000
