@@ -49,6 +49,14 @@ object Galaxios {
     const val ACTION_READING = "com.watchbridge.action.HEALTH_READING"
     const val ACTION_NIGHT = "com.watchbridge.action.HEALTH_NIGHT"
 
+    /** Tells Elo the measurement the iPhone asked for is on screen, so it can say so. */
+    fun opened(context: Context, kind: Kind) {
+        context.sendBroadcast(
+            Intent("com.watchbridge.action.HEALTH_OPENED").setPackage(PACKAGE).putExtra("kind", kind.name.lowercase()),
+            PERMISSION
+        )
+    }
+
     fun deliver(context: Context, reading: Reading) {
         if (reading.kind.onDemand || reading.kind == Kind.NIGHT || reading.kind == Kind.SWEAT) {
             context.getSharedPreferences("health", Context.MODE_PRIVATE).edit()

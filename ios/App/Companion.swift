@@ -246,7 +246,9 @@ final class Companion: ObservableObject {
         case "measuring":
             if json["ok"] as? Bool != true {
                 readings.asked = nil
-                readings.problem = "Elo Health isn't on the watch. SETUP.md says how to add it."
+                readings.problem = String(localized: "Elo Health isn't on the watch. SETUP.md says how to add it.")
+            } else if json["open"] as? Bool == true {
+                readings.isOpenOnWatch = true
             }
         case "run":
             if let name = json["name"] as? String {
@@ -383,11 +385,13 @@ final class Companion: ObservableObject {
     @discardableResult
     func measure(_ kind: WatchReading.Kind, minutes: Int = 0) -> Bool {
         readings.problem = nil
+        readings.result = nil
+        readings.isOpenOnWatch = false
         if link.send(Message.json("measure", ["kind": kind.rawValue, "minutes": minutes])) {
             readings.asked = kind
             return true
         } else {
-            readings.problem = "The watch isn't connected."
+            readings.problem = String(localized: "The watch isn't connected.")
             return false
         }
     }

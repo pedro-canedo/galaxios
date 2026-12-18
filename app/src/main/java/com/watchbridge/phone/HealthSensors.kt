@@ -6,6 +6,9 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.watchbridge.R
@@ -20,6 +23,9 @@ object HealthSensors {
     const val PACKAGE = "com.watchbridge.health"
     private const val ACTIVITY = "com.watchbridge.health.MeasureActivity"
     const val ACTION_READING = "com.watchbridge.action.HEALTH_READING"
+    /** Elo Health says it opened a measurement the iPhone asked for. */
+    const val ACTION_OPENED = "com.watchbridge.action.HEALTH_OPENED"
+    @Volatile private var openedAt = 0L
     private const val CHANNEL = "measure"
     private const val NOTIFICATION_ID = 7301
 
@@ -91,28 +97,44 @@ object HealthSensors {
      */
     fun startFromPhone(context: Context, kind: String, minutes: Int = 0): Boolean {
         if (!isInstalled(context) || kind !in kinds) return false
+        val askedAt = System.currentTimeMillis()
+        // Allowed to show over other apps (install-watch.ps1 grants it), Elo may open it straight
+        // away; when Android holds that back, the notification follows a moment later
+        if (Settings.canDrawOverlays(context)) {
+            runCatching { context.startActivity(intent(kind, minutes)) }
+                .onFailure { Log.i(TAG, "Couldn't open Elo Health directly", it) }
+        }
+        Handler(Looper.getMainLooper()).postDelayed({
+            if (openedAt < askedAt) notifyRequest(context, kind, minutes)
+        }, 1_200)
+        return true
+    }
+
+    private fun notifyRequest(context: Context, kind: String, minutes: Int) {
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Measurements from the iPhone", NotificationManager.IMPORTANCE_HIGH)
+            NotificationChannel(CHANNEL, context.getString(R.string.hs_channel), NotificationManager.IMPORTANCE_HIGH)
         )
         val open = PendingIntent.getActivity(
             context, kind.hashCode(), intent(kind, minutes), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        val title = when (kind) {
-            "heart" -> "Heart Rate"
-            "oxygen" -> "Blood Oxygen"
-            "skin" -> "Skin Temperature"
-            "hrv" -> "Stress and HRV"
-            "ecg" -> "ECG"
-            "breathe" -> "Breathe"
-            else -> "Body Composition"
-        }
+        val title = context.getString(
+            when (kind) {
+                "heart" -> R.string.hs_heart
+                "oxygen" -> R.string.hs_oxygen
+                "skin" -> R.string.hs_skin
+                "hrv" -> R.string.hs_hrv
+                "ecg" -> R.string.hs_ecg
+                "breathe" -> R.string.hs_breathe
+                else -> R.string.hs_body
+            }
+        )
         manager.notify(
             NOTIFICATION_ID,
             NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_health)
                 .setContentTitle(title)
-                .setContentText(if (kind == "breathe") "Your iPhone started a breathing session. Tap to start." else "Your iPhone asked for a measurement. Tap to start.")
+                .setContentText(context.getString(if (kind == "breathe") R.string.hs_breathe_asked else R.string.hs_asked))
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setContentIntent(open)
@@ -121,7 +143,6 @@ object HealthSensors {
                 .setTimeoutAfter(120_000)
                 .build()
         )
-        return true
     }
 
     fun clearRequest(context: Context) =
@@ -135,6 +156,12 @@ object HealthSensors {
                     context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("night", it).apply()
                 }
                 PhoneLink.sendState()
+                return
+            }
+            if (intent.action == ACTION_OPENED) {
+                openedAt = System.currentTimeMillis()
+                clearRequest(context)
+                intent.getStringExtra("kind")?.let { PhoneLink.sendMeasuringOpened(it) }
                 return
             }
             val reading = intent.getStringExtra("reading")?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return

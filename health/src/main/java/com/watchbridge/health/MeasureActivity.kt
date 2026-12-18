@@ -75,6 +75,8 @@ class MeasureActivity : ComponentActivity() {
     /** For breathing, when the iPhone chose. */
     private var minutes = 0
     private var asked by mutableStateOf<Kind?>(null)
+    /** Counts the iPhone's requests, so a new one moves the open screen to it. */
+    private var requests by mutableIntStateOf(0)
     private val askSensors = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -89,11 +91,19 @@ class MeasureActivity : ComponentActivity() {
             askSensors.launch(Manifest.permission.BODY_SENSORS)
         }
         val start = asked?.let { if (it == Kind.BREATHE) "breathe" else "measure/${it.name}" } ?: "menu"
-        val fromIphone = asked != null
         setContent {
             WatchBridgeTheme {
                 val nav = rememberSwipeDismissableNavController()
-                val close = { if (fromIphone && nav.previousBackStackEntry == null) finish() else nav.popBackStack() }
+                val close = { if (nav.previousBackStackEntry == null) finish() else nav.popBackStack() }
+                // Already open, and the iPhone asked for something else: go straight there
+                LaunchedEffect(requests) {
+                    val kind = asked
+                    if (requests > 0 && kind != null) {
+                        nav.navigate(if (kind == Kind.BREATHE) "breathe" else "measure/${kind.name}") {
+                            popUpTo(nav.graph.id) { inclusive = true }
+                        }
+                    }
+                }
                 SwipeDismissableNavHost(nav, start) {
                     composable("menu") {
                         Menu(lastReadings(this@MeasureActivity), onProfile = { nav.navigate("profile") }) { kind ->
@@ -125,6 +135,7 @@ class MeasureActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         read(intent)
+        if (asked != null) requests++
     }
 
     override fun onDestroy() {
@@ -144,6 +155,7 @@ class MeasureActivity : ComponentActivity() {
         minutes = intent.getIntExtra(EXTRA_MINUTES, 0)
         asked = intent.getStringExtra(EXTRA_KIND)
             ?.let { name -> Kind.entries.firstOrNull { it.name.equals(name, true) && it.onDemand } }
+        asked?.let { Galaxios.opened(this, it) }
     }
 
     private fun deliver(reading: Reading) = Galaxios.deliver(this, reading)

@@ -477,6 +477,7 @@
             <intent-filter>
                 <action android:name="com.watchbridge.action.HEALTH_READING" />
                 <action android:name="com.watchbridge.action.HEALTH_NIGHT" />
+                <action android:name="com.watchbridge.action.HEALTH_OPENED" />
             </intent-filter>
         </receiver>
     </application>

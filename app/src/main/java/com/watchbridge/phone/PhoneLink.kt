@@ -281,6 +281,13 @@ object PhoneLink {
     }.getOrDefault(emptyList())
 
     /** From Galaxios Health. Kept until the iPhone says it has it, so none is lost while apart. */
+    /** Elo Health opened the measurement the iPhone asked for. */
+    fun sendMeasuringOpened(kind: String) = send("measuring") {
+        put("kind", kind)
+        put("ok", true)
+        put("open", true)
+    }
+
     fun sendReading(reading: JSONObject) {
         synchronized(this) {
             val all = (pendingReadings().filter { it.optString("id") != reading.optString("id") } + reading).takeLast(200)

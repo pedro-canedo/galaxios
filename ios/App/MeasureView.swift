@@ -7,6 +7,7 @@ struct MeasureView: View {
     @EnvironmentObject private var companion: Companion
     @EnvironmentObject private var link: WatchLink
     @ObservedObject var readings: WatchReadings
+    @State private var measuring: WatchReading.Kind?
 
     var body: some View {
         List {
@@ -29,24 +30,31 @@ struct MeasureView: View {
             }
         }
         .navigationTitle("Measurements")
+        .sheet(item: $measuring, onDismiss: { readings.result = nil }) { kind in
+            MeasuringSheet(readings: readings, kind: kind)
+        }
+    }
+
+    private func start(_ kind: WatchReading.Kind, minutes: Int = 0) {
+        if companion.measure(kind, minutes: minutes) { measuring = kind }
     }
 
     private func row(_ kind: WatchReading.Kind) -> some View {
         HStack(alignment: .firstTextBaseline) {
             NavigationLink { ReadingHistoryView(kind: kind, readings: readings) } label: { summary(kind) }
             if readings.asked == kind {
-                ProgressView()
+                Button { measuring = kind } label: { ProgressView() }
             } else if kind == .breathe {
                 Menu("Start") {
                     ForEach([1, 3, 5], id: \.self) { minutes in
-                        Button("^[\(minutes) minute](inflect: true)") { companion.measure(.breathe, minutes: minutes) }
+                        Button("^[\(minutes) minute](inflect: true)") { start(.breathe, minutes: minutes) }
                     }
                 }
                 .buttonStyle(.bordered)
                 .tint(kind.color)
                 .disabled(!link.canTalk)
             } else {
-                Button("Measure") { companion.measure(kind) }
+                Button("Measure") { start(kind) }
                     .buttonStyle(.bordered)
                     .tint(kind.color)
                     .disabled(!link.canTalk)
@@ -69,6 +77,160 @@ struct MeasureView: View {
                 Text("Not measured yet").font(.footnote).foregroundStyle(.secondary)
             }
         }
+    }
+}
+
+/// While the watch measures: what is happening, with something alive to look at, then the result.
+struct MeasuringSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject var readings: WatchReadings
+    let kind: WatchReading.Kind
+    @State private var waitedLong = false
+
+    var body: some View {
+        let result = readings.result.flatMap { $0.kind == kind ? $0 : nil }
+        VStack(spacing: 20) {
+            MeasureAnimation(kind: kind, isDone: result != nil, failed: readings.problem != nil)
+                .frame(width: 200, height: 200)
+                .padding(.top, 28)
+            if let result {
+                VStack(spacing: 6) {
+                    Text(result.headline)
+                        .font(.system(size: 44, weight: .bold, design: .rounded))
+                        .contentTransition(.numericText())
+                    if let detail = result.detail {
+                        Text(detail).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    }
+                }
+                .transition(.scale(scale: 0.8).combined(with: .opacity))
+            } else if let problem = readings.problem {
+                Text(problem).font(.headline).foregroundStyle(Elo.attention).multilineTextAlignment(.center)
+            } else {
+                VStack(spacing: 8) {
+                    Text(kind.title).font(.title2.bold())
+                    Text(kind.how).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                }
+                .transition(.opacity)
+            }
+            VStack(alignment: .leading, spacing: 12) {
+                MeasureStep(title: String(localized: "Sent to the watch"), state: .done)
+                MeasureStep(
+                    title: readings.isOpenOnWatch || result != nil ? String(localized: "Open on the watch")
+                        : waitedLong ? String(localized: "Tap the notification on the watch to start")
+                        : String(localized: "Opening on the watch…"),
+                    state: readings.isOpenOnWatch || result != nil ? .done : .active
+                )
+                MeasureStep(
+                    title: result != nil ? String(localized: "Saved") : String(localized: "Measuring"),
+                    state: result != nil ? .done : readings.isOpenOnWatch ? .active : .waiting
+                )
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .card()
+            Spacer(minLength: 0)
+            Button {
+                if result == nil { readings.asked = nil }
+                dismiss()
+            } label: {
+                if result != nil { Text("Done") } else { Text("Cancel") }
+            }
+            .buttonStyle(.eloProminent)
+        }
+        .padding(.horizontal, 24)
+        .padding(.bottom, 16)
+        .background(Color(.systemGroupedBackground))
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+        .animation(.spring(response: 0.5, dampingFraction: 0.8), value: result?.id)
+        .animation(.smooth, value: readings.isOpenOnWatch)
+        .animation(.smooth, value: waitedLong)
+        .sensoryFeedback(.success, trigger: result?.id)
+        .task {
+            try? await Task.sleep(for: .seconds(6))
+            waitedLong = true
+        }
+    }
+}
+
+private struct MeasureStep: View {
+    enum Phase { case done, active, waiting }
+    let title: String
+    let state: Phase
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Group {
+                switch state {
+                case .done:
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Elo.confirm)
+                        .transition(.scale.combined(with: .opacity))
+                case .active:
+                    ProgressView()
+                case .waiting:
+                    Image(systemName: "circle.dashed").foregroundStyle(.tertiary)
+                }
+            }
+            .font(.title3)
+            .frame(width: 26, height: 26)
+            Text(title)
+                .font(.subheadline.weight(state == .waiting ? .regular : .semibold))
+                .foregroundStyle(state == .waiting ? Color.secondary : Color.primary)
+                .contentTransition(.opacity)
+        }
+    }
+}
+
+/// Rings that spread from the sensor while it reads, a breath that grows and shrinks, and a tick at the end.
+private struct MeasureAnimation: View {
+    let kind: WatchReading.Kind
+    let isDone: Bool
+    let failed: Bool
+    @State private var isRunning = false
+
+    var body: some View {
+        ZStack {
+            if !isDone && !failed {
+                if kind == .breathe {
+                    Circle()
+                        .fill(kind.color.opacity(0.18))
+                        .scaleEffect(isRunning ? 1 : 0.5)
+                        .animation(.easeInOut(duration: 4).repeatForever(autoreverses: true), value: isRunning)
+                    Circle()
+                        .fill(kind.color.opacity(0.3))
+                        .scaleEffect(isRunning ? 0.78 : 0.42)
+                        .animation(.easeInOut(duration: 4).repeatForever(autoreverses: true).delay(0.2), value: isRunning)
+                } else {
+                    ForEach(0..<3, id: \.self) { ring in
+                        Circle()
+                            .stroke(kind.color.opacity(0.55), lineWidth: 2)
+                            .scaleEffect(isRunning ? 1 : 0.42)
+                            .opacity(isRunning ? 0 : 0.9)
+                            .animation(
+                                .easeOut(duration: 2.4).repeatForever(autoreverses: false).delay(Double(ring) * 0.8),
+                                value: isRunning
+                            )
+                    }
+                    Circle()
+                        .trim(from: 0, to: 0.3)
+                        .stroke(
+                            AngularGradient(colors: [kind.color.opacity(0), kind.color], center: .center),
+                            style: StrokeStyle(lineWidth: 6, lineCap: .round)
+                        )
+                        .rotationEffect(.degrees(isRunning ? 360 : 0))
+                        .animation(.linear(duration: 1.4).repeatForever(autoreverses: false), value: isRunning)
+                        .padding(30)
+                }
+            }
+            Circle()
+                .fill((failed ? Elo.attention : isDone ? Elo.confirm : kind.color).opacity(0.16))
+                .padding(50)
+            Image(systemName: failed ? "exclamationmark.triangle.fill" : isDone ? "checkmark" : kind.symbol)
+                .font(.system(size: 46, weight: .semibold))
+                .foregroundStyle(failed ? Elo.attention : isDone ? Elo.confirm : kind.color)
+                .contentTransition(.symbolEffect(.replace))
+                .symbolEffect(.pulse, isActive: !isDone && !failed)
+        }
+        .onAppear { isRunning = true }
     }
 }
 

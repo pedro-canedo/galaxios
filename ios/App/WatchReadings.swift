@@ -194,6 +194,10 @@ final class WatchReadings: ObservableObject {
     @Published var asked: WatchReading.Kind?
     /// Why the watch couldn't, when it couldn't.
     @Published var problem: String?
+    /// The watch has the measurement on screen.
+    @Published var isOpenOnWatch = false
+    /// What the measurement asked for here came back with, until it's been seen.
+    @Published var result: WatchReading?
 
     private static let key = "watchReadings"
     private static let kept = 600
@@ -220,7 +224,10 @@ final class WatchReadings: ObservableObject {
         history.append(reading)
         history.sort { $0.date > $1.date }
         if history.count > Self.kept { history.removeLast(history.count - Self.kept) }
-        if asked == reading.kind { asked = nil }
+        if asked == reading.kind {
+            asked = nil
+            result = reading
+        }
         if let data = try? JSONEncoder().encode(history) {
             UserDefaults.standard.set(data, forKey: Self.key)
         }

@@ -383,4 +383,14 @@
     <string name="w_high_low_feels">%1$d° / %2$d°  Sensação %3$d°</string>
     <string name="w_high_low">Máx %1$d° Mín %2$d°</string>
     <string name="w_degrees">%1$d graus, %2$s</string>
+    <string name="hs_channel">Medições pedidas pelo iPhone</string>
+    <string name="hs_heart">Batimento</string>
+    <string name="hs_oxygen">Oxigênio no sangue</string>
+    <string name="hs_skin">Temperatura da pele</string>
+    <string name="hs_hrv">Estresse e VFC</string>
+    <string name="hs_ecg">ECG</string>
+    <string name="hs_breathe">Respirar</string>
+    <string name="hs_body">Composição corporal</string>
+    <string name="hs_asked">O iPhone pediu uma medição. Toque para começar.</string>
+    <string name="hs_breathe_asked">O iPhone começou uma respiração. Toque para começar.</string>
 </resources>
