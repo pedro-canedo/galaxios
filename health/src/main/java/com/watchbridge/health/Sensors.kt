@@ -28,8 +28,11 @@ import kotlin.math.sqrt
 
 /** What a measurement is doing. [progress] is 0 to 1. */
 sealed interface Measuring {
-    /** [placed]: the fingers are on the keys, for those that wait for them. */
-    data class Going(val progress: Float, val hint: String?, val placed: Boolean = true) : Measuring
+    /**
+     * [placed]: the fingers are on the keys, for those that wait for them. [alerts] goes up each
+     * time they slip or the watch has advice, so the screen can buzz twice.
+     */
+    data class Going(val progress: Float, val hint: String?, val placed: Boolean = true, val alerts: Int = 0) : Measuring
     data class Done(val reading: Reading) : Measuring
     data class Failed(val problem: Problem, val message: String) : Measuring
 }
@@ -183,6 +186,7 @@ class Sensors(private val context: Context) {
         val ppgTracker = service.getHealthTracker(HealthTrackerType.PPG_ON_DEMAND, setOf(PpgType.GREEN))
         val record = PulseArrival()
         var leadOn = false
+        var alerts = 0
         var settling = 0
         var offSince = 0L
         // The ECG comes in batches of ten that share one time: each is 2 ms after the one before
@@ -202,7 +206,7 @@ class Sensors(private val context: Context) {
             override fun onDataReceived(points: MutableList<DataPoint>) = points.forEach { point ->
                 when (point.value(ValueKey.EcgSet.LEAD_OFF)) {
                     0 -> leadOn = true
-                    5 -> leadOn = false
+                    5 -> { if (leadOn) alerts++; leadOn = false }
                     else -> {}
                 }
                 val at = point.timestamp
@@ -260,7 +264,7 @@ class Sensors(private val context: Context) {
                     }
                     record.ecgCount == 0 && settling == 0 && elapsed >= 60 ->
                         fail(Problem.NO_CONTACT, context.getString(R.string.m_fail_no_finger))
-                    else -> trySend(Measuring.Going((seconds / Kind.PRESSURE.seconds).coerceIn(0f, 0.99f), hint, placed = leadOn))
+                    else -> trySend(Measuring.Going((seconds / Kind.PRESSURE.seconds).coerceIn(0f, 0.99f), hint, leadOn, alerts))
                 }
             }
         }
@@ -322,6 +326,7 @@ class Sensors(private val context: Context) {
         val temperatures = mutableListOf<Pair<Float, Float>>()
         val ecg = Ecg()
         var leadOn = false
+        var alerts = 0
         // Body composition: the last state the watch gave, and when both fingers first landed
         var bodyStatus: Int? = null
         var bodyProgress = 0f
@@ -377,7 +382,7 @@ class Sensors(private val context: Context) {
                     // each batch of 10, and -1 on the rest: those keep the last state it reported
                     when (point.value(ValueKey.EcgSet.LEAD_OFF)) {
                         0 -> leadOn = true
-                        5 -> leadOn = false
+                        5 -> { if (leadOn) alerts++; leadOn = false }
                         else -> {}
                     }
                     val on = leadOn
@@ -415,6 +420,10 @@ class Sensors(private val context: Context) {
                     val ohms = point.value(ValueKey.BiaSet.BODY_IMPEDANCE_MAGNITUDE)
                     val phase = point.value(ValueKey.BiaSet.BODY_IMPEDANCE_DEGREE)
                     Log.i(TAG, "BODY status $status, progress $progress, impedance $ohms Ω at $phase°")
+                    // Advice once the readings have begun: a finger slipped. Before that, "one finger on
+                    // each key" passes by on the way to every good touch, and is no mistake
+                    if (status != null && status in BODY_ADVICE && status != bodyStatus &&
+                        (bodyReads.isNotEmpty() || bodyRefused > 0)) alerts++
                     bodyStatus = status
                     if (progress != null && progress > bodyProgress) bodyProgress = progress
                     val fat = point.value(ValueKey.BiaSet.BODY_FAT_RATIO)
@@ -428,6 +437,7 @@ class Sensors(private val context: Context) {
                     if (status == 0 && fat != null && fat > 0f && !plausible) {
                         // A bad touch: try again while the fingers are still there, up to a point
                         bodyRefused++
+                        alerts++
                         if (bodyRefused >= 6) fail(Problem.NO_CONTACT, context.getString(R.string.m_fail_body_contact))
                         else { rearm = true; hint = context.getString(R.string.m_hint_keys_stay) }
                     } else if (status == 0 && fat != null && fat > 0f) {
@@ -502,7 +512,7 @@ class Sensors(private val context: Context) {
                     } ?: fail(Problem.MOTION, context.getString(R.string.m_fail_ecg_unclear))
                     kind == Kind.ECG && !ecg.started && elapsed >= 60 ->
                         fail(Problem.NO_CONTACT, context.getString(R.string.m_fail_no_finger))
-                    kind == Kind.ECG -> trySend(Measuring.Going(ecg.progress, hint, placed = leadOn))
+                    kind == Kind.ECG -> trySend(Measuring.Going(ecg.progress, hint, leadOn, alerts))
                     // Body composition starts when both fingers are on the keys, and counts from then
                     kind == Kind.BODY -> {
                         // Every state that comes with advice means the fingers aren't right yet: the
@@ -533,7 +543,7 @@ class Sensors(private val context: Context) {
                                 fail(Problem.OTHER, context.getString(R.string.m_fail_slow))
                             else -> trySend(Measuring.Going(
                                 (bodyReads.size / 3f).coerceIn(0f, 0.99f),
-                                hint, placed
+                                hint, placed, alerts
                             ))
                         }
                     }

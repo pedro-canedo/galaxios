@@ -477,10 +477,21 @@ private fun Measure(
     val now = state
     val placing = (kind.waitsForFingers && (now == null || (now is Measuring.Going && !now.placed))) ||
         (kind == Kind.OXYGEN && now == null && !started)
+    // Felt, so the eyes can stay off the screen: one buzz when the fingers are right, two when
+    // they slip or something is wrong. Not more than one pair every two seconds
     var wasPlaced by remember(kind, attempt) { mutableStateOf(false) }
+    var lastAlert by remember(kind, attempt) { mutableStateOf(0L) }
     LaunchedEffect(placing) {
-        // A tick when the fingers land, so the eyes can stay off the screen
-        if (!placing && kind.waitsForFingers && now is Measuring.Going && !wasPlaced) { tick(context); wasPlaced = true }
+        if (!placing && kind.waitsForFingers && now is Measuring.Going && !wasPlaced) { pulse(context, 1); wasPlaced = true }
+    }
+    val alerts = (now as? Measuring.Going)?.alerts ?: 0
+    LaunchedEffect(alerts) {
+        val at = System.currentTimeMillis()
+        if (alerts > 0 && kind.waitsForFingers && at - lastAlert > 2_000) {
+            lastAlert = at
+            pulse(context, 2)
+            wasPlaced = false
+        }
     }
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
     Centered {
