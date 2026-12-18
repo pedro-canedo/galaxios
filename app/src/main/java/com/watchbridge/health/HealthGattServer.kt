@@ -53,6 +53,7 @@ class HealthGattServer(private val context: Context) {
         private const val TAG = "HealthGattServer"
         private const val KEY_SUBSCRIPTIONS = "subscriptions"
         private const val DEFAULT_PAYLOAD = 20
+        private const val MAX_ATTRIBUTE_LENGTH = 512
         private const val SEND_TIMEOUT_MS = 5_000L
         private const val READ_BATCH = 120
         /** Changes arrive in bursts; wake the iPhone once for all of them. */
@@ -341,7 +342,9 @@ class HealthGattServer(private val context: Context) {
         }
 
         override fun onMtuChanged(device: BluetoothDevice, mtu: Int) {
-            payloadSize = mtu - 3
+            // An attribute value holds at most 512 bytes, whatever the MTU: with the iPhone's 517,
+            // mtu - 3 is 514, and Android 14+ throws on a notification that long
+            payloadSize = (mtu - 3).coerceAtMost(MAX_ATTRIBUTE_LENGTH)
             Log.i(TAG, "MTU $mtu")
         }
 
