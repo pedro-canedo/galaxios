@@ -1,5 +1,7 @@
 package com.watchbridge.tile
 
+import com.watchbridge.R
+import com.watchbridge.words
 import android.content.Context
 import androidx.wear.protolayout.ActionBuilders
 import androidx.wear.protolayout.DeviceParametersBuilders.DeviceParameters
@@ -39,11 +41,11 @@ class FavouritesTileService : GlanceTile() {
 
     override fun content(device: DeviceParameters, tapped: String): LayoutElement {
         val people = favourites(Phonebook.get(this).calls.value)
-        val title = text("Favourites", 14f, GREEN, bold = true)
+        val title = text(words(R.string.tile_favourites), 14f, GREEN, bold = true)
         if (people.isEmpty()) return column(
             title, space(6f),
-            text("Open Phone in Galaxios once to see the people you call most.", 13f, GRAY, lines = 3),
-            space(8f), capsule("Open Galaxios", dark(GREEN), open(MainActivity::class.java))
+            text(words(R.string.tile_fav_empty), 13f, GRAY, lines = 3),
+            space(8f), capsule(words(R.string.tile_open_elo), dark(GREEN), open(MainActivity::class.java))
         )
         val size = device.screenWidthDp * 0.27f
         fun person(call: Phonebook.Call): LayoutElement {
@@ -52,7 +54,7 @@ class FavouritesTileService : GlanceTile() {
                 circle(
                     text(initials(name), 20f, GREEN, bold = true), size, dark(GREEN),
                     open(CallActivity::class.java, "call_${call.number}", CallActivity.EXTRA_NUMBER to ActionBuilders.stringExtra(call.number)),
-                    "Call $name"
+                    words(R.string.tile_call, name)
                 ),
                 space(2f), text(name.substringBefore(' '), 11f, GRAY)
             )

@@ -1,5 +1,7 @@
 package com.watchbridge.tile
 
+import com.watchbridge.R
+import com.watchbridge.words
 import android.content.Context
 import androidx.wear.protolayout.ActionBuilders
 import androidx.wear.protolayout.DeviceParametersBuilders.DeviceParameters
@@ -29,7 +31,7 @@ class RestTimerTileService : GlanceTile() {
             val total = RestTimer.lastDurationSeconds(this) * 1000f
             return ring(
                 left / total, ORANGE,
-                column(text("~" + time(((left + 999) / 1000).toInt()), 38f, bold = true), text("Tap to open", 13f, GRAY)),
+                column(text("~" + time(((left + 999) / 1000).toInt()), 38f, bold = true), text(words(R.string.tile_tap_open), 13f, GRAY)),
                 timer(0)
             )
         }
@@ -39,7 +41,7 @@ class RestTimerTileService : GlanceTile() {
         )
         val (first, second) = RestTimer.PRESETS_S.chunked(2)
         return column(
-            text("Rest Timer", 14f, ORANGE, bold = true), space(5f),
+            text(words(R.string.rest_title), 14f, ORANGE, bold = true), space(5f),
             row(preset(first[0]), space(8f), preset(first[1])), space(6f),
             row(preset(second[0]), space(8f), preset(second[1]))
         )

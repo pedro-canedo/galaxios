@@ -1,5 +1,6 @@
 package com.watchbridge.ui
 
+import com.watchbridge.words
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -44,7 +45,7 @@ import kotlinx.coroutines.delay
 class OngoingCallActivity : ComponentActivity() {
 
     private var callUid: Int = -1
-    private var callerName by mutableStateOf("Active Call")
+    private var callerName by mutableStateOf(words(R.string.call_active))
     private var startedAt by mutableLongStateOf(System.currentTimeMillis())
 
     /** Listens for as long as the screen exists: a call can end while the watch's screen is off. */

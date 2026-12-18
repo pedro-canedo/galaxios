@@ -1,5 +1,6 @@
 package com.watchbridge.ui.screens
 
+import com.watchbridge.words
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,15 +31,15 @@ fun OnboardingScreen(onComplete: () -> Unit) {
         item {
             Box(Modifier.padding(top = 4.dp)) { IconBadge(R.drawable.ic_galaxios, SystemColors.Blue, 52.dp) }
         }
-        item { Text("Welcome to\nGalaxios", style = MaterialTheme.typography.title2, textAlign = TextAlign.Center) }
-        item { Footnote("Your iPhone and your Galaxy Watch, together.") }
-        item { Feature(R.drawable.ic_notif_social, SystemColors.Green, "Notifications", "And calls, on your wrist") }
-        item { Feature(R.drawable.ic_health, SystemColors.Pink, "Health", "Into Apple Health") }
-        item { Feature(R.drawable.ic_run, SystemColors.Orange, "Workouts", "With map and splits") }
+        item { Text(words(R.string.onb_welcome), style = MaterialTheme.typography.title2, textAlign = TextAlign.Center) }
+        item { Footnote(words(R.string.onb_tagline)) }
+        item { Feature(R.drawable.ic_notif_social, SystemColors.Green, words(R.string.onb_notifications), words(R.string.onb_notifications_detail)) }
+        item { Feature(R.drawable.ic_health, SystemColors.Pink, words(R.string.health_title), words(R.string.onb_health_detail)) }
+        item { Feature(R.drawable.ic_run, SystemColors.Orange, words(R.string.onb_workouts), words(R.string.onb_workouts_detail)) }
         item {
-            Footnote("Allow Bluetooth when asked, then pair: this watch shows up as Galaxios in your iPhone's Bluetooth settings.")
+            Footnote(words(R.string.onb_pair_hint))
         }
-        item { CapsuleButton("Get Started", onClick = onComplete) }
+        item { CapsuleButton(words(R.string.onb_start), onClick = onComplete) }
     }
 }
 

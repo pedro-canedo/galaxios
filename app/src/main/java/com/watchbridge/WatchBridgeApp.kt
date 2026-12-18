@@ -25,6 +25,7 @@ class WatchBridgeApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        Words.context = this
         PhoneLink.init(this)
         createServiceChannel()
         NotificationChannels.createAll(this, vibrate = SettingsManager(this).isVibrationEnabled)

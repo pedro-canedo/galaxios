@@ -1,5 +1,6 @@
 package com.watchbridge.ui.screens
 
+import com.watchbridge.words
 import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -84,14 +85,14 @@ fun HealthScreen() {
         }
     }
 
-    WatchList(if (enabled) null else "Health", SystemColors.Pink) {
+    WatchList(if (enabled) null else words(R.string.health_title), SystemColors.Pink) {
         if (enabled) {
             item { StepRing(health.steps, goal) }
             item {
                 MetricCard(
-                    "Heart Rate", R.drawable.ic_health, SystemColors.Red, health.bpm?.toString() ?: "--", "BPM",
+                    words(R.string.health_heart), R.drawable.ic_health, SystemColors.Red, health.bpm?.toString() ?: "--", "BPM",
                     when {
-                        health.bpm == null -> "Wear the watch to measure"
+                        health.bpm == null -> words(R.string.health_wear)
                         health.range != null -> "${ago(health.bpmAt)} · ${health.range!!.first}–${health.range!!.last} today"
                         else -> ago(health.bpmAt)
                     }
@@ -99,15 +100,15 @@ fun HealthScreen() {
             }
             item {
                 MetricCard(
-                    "Distance", R.drawable.ic_distance, SystemColors.Teal, units.distance(health.distanceM), units.code
+                    words(R.string.health_distance), R.drawable.ic_distance, SystemColors.Teal, units.distance(health.distanceM), units.code
                 )
             }
             if (health.floors > 0) item {
-                MetricCard("Floors", R.drawable.ic_hike, SystemColors.Green, health.floors.toString(), "climbed")
+                MetricCard(words(R.string.health_floors), R.drawable.ic_hike, SystemColors.Green, health.floors.toString(), words(R.string.health_climbed))
             }
         }
         item {
-            SwitchRow("Record Health", enabled, "Steps, distance, heart rate and sleep") { on ->
+            SwitchRow(words(R.string.health_record), enabled, words(R.string.health_record_detail)) { on ->
                 val missing = HealthRecorder.PERMISSIONS.filterNot { HealthRecorder.isGranted(context, it) }
                 when {
                     !on -> setRecording(false)
@@ -118,16 +119,16 @@ fun HealthScreen() {
         }
         if (enabled && !inBackground) item {
             NavigationRow(
-                "Allow All the Time", R.drawable.ic_health, SystemColors.Blue, "For heart rate in the background"
+                words(R.string.health_allow_always), R.drawable.ic_health, SystemColors.Blue, words(R.string.health_allow_detail)
             ) { backgroundLauncher.launch(HealthRecorder.BACKGROUND_PERMISSION!!) }
         }
         item {
             Footnote(
                 problem ?: when {
-                    !enabled -> "Stays on your watch until the Galaxios app on your iPhone collects it."
-                    health.syncedAt == 0L -> "Not sent to an iPhone yet"
-                    health.waiting > 0 -> "Last sent ${ago(health.syncedAt)}, ${health.waiting} waiting"
-                    else -> "Up to date on your iPhone, ${ago(health.syncedAt)}"
+                    !enabled -> words(R.string.health_stays)
+                    health.syncedAt == 0L -> words(R.string.health_not_sent)
+                    health.waiting > 0 -> words(R.string.health_last_sent, ago(health.syncedAt), health.waiting)
+                    else -> words(R.string.health_up_to_date, ago(health.syncedAt))
                 },
                 if (problem != null) SystemColors.Orange else MaterialTheme.colors.onSurfaceVariant
             )
@@ -144,7 +145,7 @@ private fun StepRing(steps: Int, goal: Int) {
             Icon(painterResource(R.drawable.ic_steps), null, Modifier.size(16.dp), tint = SystemColors.Pink)
             Text("%,d".format(steps), style = NumberStyle.copy(fontSize = 23.sp))
             Text(
-                if (steps >= goal) "Goal reached" else "of %,d".format(goal),
+                if (steps >= goal) words(R.string.health_goal_reached) else words(R.string.health_of_goal).format(goal),
                 style = MaterialTheme.typography.caption3, color = MaterialTheme.colors.onSurfaceVariant
             )
         }

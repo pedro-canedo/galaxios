@@ -1,5 +1,6 @@
 package com.watchbridge.tile
 
+import com.watchbridge.words
 import android.content.Context
 import androidx.annotation.DrawableRes
 import androidx.wear.protolayout.DeviceParametersBuilders.DeviceParameters
@@ -63,8 +64,8 @@ class MediaTileService : GlanceTile() {
         val player = open(MediaActivity::class.java, "open")
         return if (state.hasPlayer) controls(state, player) else column(
             icon(R.drawable.ic_music_note, 34f, PINK), space(5f),
-            text(if (state.available) "Not Playing" else "Not Connected", 19f, bold = true),
-            text(if (state.available) "Start something on your iPhone" else "Open Galaxios to connect", 13f, GRAY, lines = 2),
+            text(if (state.available) words(R.string.music_empty) else words(R.string.music_offline), 19f, bold = true),
+            text(if (state.available) words(R.string.music_empty_detail) else words(R.string.tile_open_to_connect), 13f, GRAY, lines = 2),
             click = player
         )
     }
@@ -86,20 +87,20 @@ class MediaTileService : GlanceTile() {
             ),
             space(8f),
             row(
-                button(PREVIOUS, R.drawable.ic_skip_previous, "Previous", 44f, AmsConstants.COMMAND_PREVIOUS_TRACK),
+                button(PREVIOUS, R.drawable.ic_skip_previous, words(R.string.music_previous), 44f, AmsConstants.COMMAND_PREVIOUS_TRACK),
                 space(7f),
                 button(
                     PLAY_PAUSE, if (state.isPlaying) R.drawable.ic_pause else R.drawable.ic_play,
-                    if (state.isPlaying) "Pause" else "Play", 58f, null
+                    if (state.isPlaying) words(R.string.music_pause) else words(R.string.music_play), 58f, null
                 ),
                 space(7f),
-                button(NEXT, R.drawable.ic_skip_next, "Next", 44f, AmsConstants.COMMAND_NEXT_TRACK)
+                button(NEXT, R.drawable.ic_skip_next, words(R.string.music_next), 44f, AmsConstants.COMMAND_NEXT_TRACK)
             ),
             space(7f),
             row(
-                button(VOLUME_DOWN, R.drawable.ic_volume_down, "Volume down", 34f, AmsConstants.COMMAND_VOLUME_DOWN),
+                button(VOLUME_DOWN, R.drawable.ic_volume_down, words(R.string.music_volume_down), 34f, AmsConstants.COMMAND_VOLUME_DOWN),
                 space(8f), text(state.volume?.let { "${(it * 100).roundToInt()}%" } ?: "Vol", 13f, GRAY), space(8f),
-                button(VOLUME_UP, R.drawable.ic_volume_up, "Volume up", 34f, AmsConstants.COMMAND_VOLUME_UP)
+                button(VOLUME_UP, R.drawable.ic_volume_up, words(R.string.music_volume_up), 34f, AmsConstants.COMMAND_VOLUME_UP)
             )
         )
     }

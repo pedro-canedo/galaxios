@@ -1,5 +1,6 @@
 package com.watchbridge.tile
 
+import com.watchbridge.words
 import android.content.Context
 import androidx.wear.protolayout.DeviceParametersBuilders.DeviceParameters
 import androidx.wear.protolayout.LayoutElementBuilders.LayoutElement
@@ -26,8 +27,8 @@ class ActivityTileService : GlanceTile() {
         if (!HealthRecorder.isEnabled(this)) return ring(
             0f, PINK,
             column(
-                icon(R.drawable.ic_steps, 26f, PINK), space(4f), text("Activity", 19f, bold = true),
-                text("Turn on Record Health in Galaxios", 13f, GRAY, lines = 2)
+                icon(R.drawable.ic_steps, 26f, PINK), space(4f), text(words(R.string.tile_activity), 19f, bold = true),
+                text(words(R.string.tile_activity_off), 13f, GRAY, lines = 2)
             ), app
         )
         val health = HealthSummary.read(HealthStore.get(this))
@@ -45,7 +46,7 @@ class ActivityTileService : GlanceTile() {
                 ),
                 space(8f),
                 circle(
-                    icon(R.drawable.ic_run, 20f, GREEN), 38f, dark(GREEN), open(WorkoutActivity::class.java), "Workout"
+                    icon(R.drawable.ic_run, 20f, GREEN), 38f, dark(GREEN), open(WorkoutActivity::class.java), words(R.string.tile_workout)
                 )
             ), app
         )

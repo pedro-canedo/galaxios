@@ -1,5 +1,6 @@
 package com.watchbridge.complication
 
+import com.watchbridge.words
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
@@ -120,7 +121,7 @@ class HeartRateComplication : PhoneComplication() {
 
     private fun heart(type: ComplicationType, bpm: Int): ComplicationData? =
         if (type != ComplicationType.SHORT_TEXT) null
-        else ShortTextComplicationData.Builder(text("$bpm"), text("Heart rate $bpm"))
+        else ShortTextComplicationData.Builder(text("$bpm"), text(words(R.string.comp_heart, bpm)))
             .setMonochromaticImage(image(R.drawable.ic_health))
             .setTapAction(open(Intent(this, MainActivity::class.java))).build()
 }
@@ -158,17 +159,17 @@ class NextEventComplication : PhoneComplication() {
     }
 
     override fun getPreviewData(type: ComplicationType) =
-        event(type, Agenda.Event("Lunch with Sam", "", System.currentTimeMillis() / 1000 + 3600, 0, false, 0))
+        event(type, Agenda.Event(words(R.string.comp_sample_event), "", System.currentTimeMillis() / 1000 + 3600, 0, false, 0))
 
     private fun event(type: ComplicationType, next: Agenda.Event?): ComplicationData? {
         val tap = open(GlanceActivity.intent(this, calendar = true))
         val time = next?.let { timeOfDay(this, it.start) } ?: ""
-        val description = text(next?.let { "${it.title}, $time" } ?: "No upcoming events")
+        val description = text(next?.let { "${it.title}, $time" } ?: words(R.string.tile_no_events))
         return when (type) {
-            ComplicationType.SHORT_TEXT -> ShortTextComplicationData.Builder(text(time.ifEmpty { "Free" }), description)
+            ComplicationType.SHORT_TEXT -> ShortTextComplicationData.Builder(text(time.ifEmpty { words(R.string.comp_free) }), description)
                 .setMonochromaticImage(image(R.drawable.ic_calendar)).setTapAction(tap).build()
             ComplicationType.LONG_TEXT -> LongTextComplicationData.Builder(
-                text(next?.title ?: "No upcoming events"), description
+                text(next?.title ?: words(R.string.tile_no_events)), description
             ).apply { if (next != null) setTitle(text(time)) }
                 .setMonochromaticImage(image(R.drawable.ic_calendar)).setTapAction(tap).build()
             else -> null

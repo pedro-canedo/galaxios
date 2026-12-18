@@ -1,5 +1,6 @@
 package com.watchbridge.tile
 
+import com.watchbridge.words
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
@@ -75,25 +76,25 @@ class ConnectionTileService : GlanceTile() {
 
     private fun currentStatus(): Status {
         if (PhoneSwitch.isAndroid(this)) return Status(
-            "Using Android", "Your iPhone is quiet", GRAY, "Use iPhone", ReconnectActivity::class.java
+            words(R.string.tile_using_android), words(R.string.tile_iphone_quiet), GRAY, words(R.string.tile_use_iphone), ReconnectActivity::class.java
         )
         val state = WatchBridgeService.stateMachine?.state?.value
-            ?: return Status("Not Running", "Start it to connect", RED, "Start", ReconnectActivity::class.java)
+            ?: return Status(words(R.string.tile_not_running), words(R.string.tile_start_to_connect), RED, words(R.string.tile_start), ReconnectActivity::class.java)
         return when (state) {
-            State.READY -> Status("Connected", "iPhone", GREEN, "Use Android", UseAndroidActivity::class.java)
+            State.READY -> Status(words(R.string.tile_connected), "iPhone", GREEN, words(R.string.tile_use_android), UseAndroidActivity::class.java)
             State.NOT_SHARING ->
-                Status("No Notifications", "Turn on sharing on iPhone", ORANGE, "Open", MainActivity::class.java)
+                Status(words(R.string.tile_no_notifications), words(R.string.tile_turn_on_sharing), ORANGE, words(R.string.tile_open), MainActivity::class.java)
             State.CONNECTING, State.CONNECTED, State.RECONNECTING ->
-                Status("Connecting…", "To your iPhone", BLUE, "Open", MainActivity::class.java)
+                Status(words(R.string.pair_connecting), words(R.string.tile_to_iphone), BLUE, words(R.string.tile_open), MainActivity::class.java)
             State.WAITING_TO_RECONNECT ->
-                Status("Disconnected", "Trying again soon", ORANGE, "Reconnect", ReconnectActivity::class.java)
-            State.BLUETOOTH_OFF -> Status("Bluetooth Off", "Turn it on", RED, "Open", MainActivity::class.java)
+                Status(words(R.string.tile_disconnected), words(R.string.tile_trying_again), ORANGE, words(R.string.tile_reconnect), ReconnectActivity::class.java)
+            State.BLUETOOTH_OFF -> Status(words(R.string.tile_bt_off), words(R.string.tile_turn_it_on), RED, words(R.string.tile_open), MainActivity::class.java)
             State.WAITING_FOR_PHONE ->
-                Status("Out of Reach", "Connects when near", ORANGE, "Reconnect", ReconnectActivity::class.java)
-            State.ADVERTISING -> Status("Pairing…", "Tap Galaxios on iPhone", BLUE, "Open", MainActivity::class.java)
+                Status(words(R.string.tile_out_of_reach), words(R.string.tile_connects_near), ORANGE, words(R.string.tile_reconnect), ReconnectActivity::class.java)
+            State.ADVERTISING -> Status(words(R.string.tile_pairing), words(R.string.tile_tap_galaxios), BLUE, words(R.string.tile_open), MainActivity::class.java)
             State.IDLE, State.DISCONNECTED ->
-                Status("Disconnected", "No notifications", RED, "Reconnect", ReconnectActivity::class.java)
-            State.FAILED -> Status("Not Paired", "Pair your iPhone", RED, "Open", MainActivity::class.java)
+                Status(words(R.string.tile_disconnected), words(R.string.tile_no_notifications_detail), RED, words(R.string.tile_reconnect), ReconnectActivity::class.java)
+            State.FAILED -> Status(words(R.string.tile_not_paired), words(R.string.tile_pair_iphone), RED, words(R.string.tile_open), MainActivity::class.java)
         }
     }
 }

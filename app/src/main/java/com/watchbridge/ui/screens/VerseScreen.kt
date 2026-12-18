@@ -1,5 +1,7 @@
 package com.watchbridge.ui.screens
 
+import com.watchbridge.R
+import com.watchbridge.words
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -22,10 +24,10 @@ import com.watchbridge.ui.theme.SystemColors
 @Composable
 fun VerseScreen() {
     val verse by PhoneLink.verse.collectAsState()
-    WatchList("Today's Verse", SystemColors.Teal) {
+    WatchList(words(R.string.verse_title), SystemColors.Teal) {
         val current = verse
         if (current == null) {
-            item { Footnote("Open Galaxios on the iPhone once to get today's verse.") }
+            item { Footnote(words(R.string.verse_open)) }
             return@WatchList
         }
         item {

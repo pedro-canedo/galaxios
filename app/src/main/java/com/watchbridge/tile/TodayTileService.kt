@@ -1,5 +1,6 @@
 package com.watchbridge.tile
 
+import com.watchbridge.words
 import android.content.Context
 import androidx.wear.protolayout.ActionBuilders
 import androidx.wear.protolayout.DeviceParametersBuilders.DeviceParameters
@@ -28,7 +29,7 @@ class TodayTileService : GlanceTile() {
         val weather = PhoneLink.weather.value?.takeUnless { it.isOld(now) }
         val weatherCard = if (weather == null) {
             card(
-                column(text("Weather", 15f, bold = true), text("Turn on in the iPhone app", 12f), start = true),
+                column(text(words(R.string.glance_weather), 15f, bold = true), text(words(R.string.tile_turn_on_iphone), 12f), start = true),
                 glance(false), width, SKY
             )
         } else {
@@ -48,8 +49,8 @@ class TodayTileService : GlanceTile() {
         val next = agenda?.next(now)
         val (title, detail) = when {
             next != null -> next.title to dayAndTime(this, next)
-            agenda != null -> "No Upcoming Events" to "Enjoy your day"
-            else -> "Calendar" to "Turn on in the iPhone app"
+            agenda != null -> words(R.string.tile_no_events) to words(R.string.tile_enjoy)
+            else -> words(R.string.tile_calendar) to words(R.string.tile_turn_on_iphone)
         }
         return column(
             weatherCard,
@@ -62,7 +63,7 @@ class TodayTileService : GlanceTile() {
             ),
             space(5f),
             circle(
-                icon(R.drawable.ic_find, 22f, GREEN), 40f, dark(GREEN), open(FindPhoneActivity::class.java), "Find iPhone"
+                icon(R.drawable.ic_find, 22f, GREEN), 40f, dark(GREEN), open(FindPhoneActivity::class.java), words(R.string.find_iphone)
             )
         )
     }

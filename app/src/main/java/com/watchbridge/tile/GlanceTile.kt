@@ -31,13 +31,13 @@ abstract class GlanceTile : TileService() {
 
     protected companion object {
         const val WHITE = 0xFFFFFFFF.toInt()
-        const val GRAY = 0xFFA1A1A6.toInt()
+        const val GRAY = 0xFFC1BFCE.toInt()
         const val PLATTER = 0xFF262628.toInt()
-        const val BLUE = 0xFF0A84FF.toInt()
-        const val GREEN = 0xFF30D158.toInt()
-        const val RED = 0xFFFF453A.toInt()
-        const val ORANGE = 0xFFFF9F0A.toInt()
-        const val PINK = 0xFFFF375F.toInt()
+        const val BLUE = 0xFFBAAAFF.toInt()
+        const val GREEN = 0xFF6CEACA.toInt()
+        const val RED = 0xFFFF918D.toInt()
+        const val ORANGE = 0xFFFF918D.toInt()
+        const val PINK = 0xFFBAAAFF.toInt()
 
         /** The same color, dark: behind a button's symbol, or the rest of a ring. */
         fun dark(color: Int): Int {

@@ -1,5 +1,6 @@
 package com.watchbridge.ui.screens
 
+import com.watchbridge.words
 import android.Manifest
 import android.content.ClipboardManager
 import android.content.ContentUris
@@ -53,28 +54,28 @@ fun ShareScreen() {
         if (allowed) files = withContext(Dispatchers.IO) { recentFiles(context) }
     }
 
-    WatchList("Share", SystemColors.Indigo) {
-        if (!connected) item { Footnote("Open Galaxios on the iPhone to share with it.", SystemColors.Orange) }
+    WatchList(words(R.string.share_title), SystemColors.Indigo) {
+        if (!connected) item { Footnote(words(R.string.share_open_iphone), SystemColors.Orange) }
         item {
-            CapsuleButton("Send Clipboard", icon = R.drawable.ic_phone, enabled = connected) {
+            CapsuleButton(words(R.string.share_clipboard), icon = R.drawable.ic_phone, enabled = connected) {
                 val text = context.getSystemService(ClipboardManager::class.java).primaryClip
                     ?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()
                 status = when {
-                    text.isNullOrBlank() -> "Nothing is copied on the watch."
-                    PhoneLink.sendText(text) -> "On the iPhone's clipboard."
-                    else -> "The iPhone app isn't connected."
+                    text.isNullOrBlank() -> words(R.string.share_nothing_copied)
+                    PhoneLink.sendText(text) -> words(R.string.share_on_clipboard)
+                    else -> words(R.string.link_no_iphone_app)
                 }
             }
         }
         status?.let { item { Footnote(it) } }
 
-        item { SectionHeader("On This Watch") }
+        item { SectionHeader(words(R.string.share_on_watch)) }
         if (!allowed) item {
-            CapsuleButton("Show Screenshots and Recordings", color = null) {
+            CapsuleButton(words(R.string.share_show_files), color = null) {
                 permission.launch(arrayOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_AUDIO))
             }
         } else if (files.isEmpty()) {
-            item { Footnote("No screenshots or recordings yet.") }
+            item { Footnote(words(R.string.share_no_files)) }
         }
         files.forEach { file ->
             item {
@@ -84,29 +85,29 @@ fun ShareScreen() {
                     detail = "%.1f MB · Send to iPhone".format(file.size / 1_048_576f)
                 ) {
                     if (!connected) {
-                        status = "The iPhone app isn't connected."
+                        status = words(R.string.link_no_iphone_app)
                         return@NavigationRow
                     }
                     if (file.size > Sharing.LARGEST_FILE) {
                         status = "${file.name} is too large for Bluetooth (up to 16 MB)."
                         return@NavigationRow
                     }
-                    status = "Sending ${file.name}…"
+                    status = words(R.string.share_sending, file.name)
                     scope.launch {
                         val bytes = withContext(Dispatchers.IO) {
                             runCatching { context.contentResolver.openInputStream(file.uri)?.use { it.readBytes() } }.getOrNull()
                         }
                         status = when {
-                            bytes == null -> "Couldn't open ${file.name}."
+                            bytes == null -> words(R.string.share_cant_open, file.name)
                             PhoneLink.sendFile(file.name, file.type, bytes) ->
-                                if (file.isImage) "Sent. It's in the iPhone's Photos." else "Sent. It's in Files on the iPhone."
-                            else -> "Sending stopped. Try again near the iPhone."
+                                if (file.isImage) words(R.string.share_sent_photos) else words(R.string.share_sent_files)
+                            else -> words(R.string.share_stopped)
                         }
                     }
                 }
             }
         }
-        item { Footnote("From the iPhone, use Share with Watch in Galaxios, or the Send to Watch shortcuts.") }
+        item { Footnote(words(R.string.share_hint)) }
     }
 }
 

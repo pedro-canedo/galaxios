@@ -1,5 +1,6 @@
 package com.watchbridge.ui
 
+import com.watchbridge.words
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -46,7 +47,7 @@ import com.watchbridge.ui.theme.WatchBridgeTheme
 import kotlinx.coroutines.delay
 
 /**
- * The "Rest Timer" launcher icon: a standalone between-sets timer. Preset durations,
+ * The words(R.string.rest_title) launcher icon: a standalone between-sets timer. Preset durations,
  * a countdown ring, and a buzz that cuts through a workout when the rest is over
  * (the buzz itself comes from the alarm, so it fires even with this screen gone).
  */
@@ -121,7 +122,7 @@ private fun RestTimerScreen(onKeepScreenOn: (Boolean) -> Unit) {
         running = true
     }
     val last = remember { RestTimer.lastDurationSeconds(context) }
-    WatchList("Rest Timer", SystemColors.Orange) {
+    WatchList(words(R.string.rest_title), SystemColors.Orange) {
         // Round choices, two by two, as in the Timers app
         items(RestTimer.PRESETS_S.chunked(2)) { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -129,7 +130,7 @@ private fun RestTimerScreen(onKeepScreenOn: (Boolean) -> Unit) {
             }
         }
         if (last !in RestTimer.PRESETS_S) item {
-            CapsuleButton("Repeat ${formatTime(last * 1000L)}", SystemColors.Orange) { start(last) }
+            CapsuleButton(words(R.string.rest_repeat, formatTime(last * 1000L)), SystemColors.Orange) { start(last) }
         }
     }
 }
@@ -157,7 +158,7 @@ private fun Countdown(remainingMs: Long, totalMs: Long, onMore: () -> Unit, onCa
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(formatTime(remainingMs), style = NumberStyle.copy(fontSize = 46.sp))
         Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            CircleButton(R.drawable.ic_close, "Cancel", size = 46.dp, onClick = onCancel)
+            CircleButton(R.drawable.ic_close, words(R.string.ui_cancel), size = 46.dp, onClick = onCancel)
             Box(
                 Modifier.size(46.dp).pressable(label = "15 seconds more", onClick = onMore)
                     .background(SystemColors.Orange.copy(alpha = 0.28f), CircleShape),

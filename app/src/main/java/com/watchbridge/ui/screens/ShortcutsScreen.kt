@@ -1,5 +1,6 @@
 package com.watchbridge.ui.screens
 
+import com.watchbridge.words
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -27,21 +28,21 @@ fun ShortcutsScreen() {
 
     LaunchedEffect(Unit) { PhoneLink.clearShortcutAnswer() }
 
-    WatchList("Shortcuts", SystemColors.Indigo) {
-        if (!connected) item { Footnote("Open Galaxios on the iPhone to reach it.", SystemColors.Orange) }
+    WatchList(words(R.string.sc_title), SystemColors.Indigo) {
+        if (!connected) item { Footnote(words(R.string.link_open_iphone), SystemColors.Orange) }
         (answer ?: status)?.let { item { Footnote(it) } }
         names.forEach { name ->
             item {
                 CapsuleButton(name, color = SystemColors.Indigo, icon = R.drawable.ic_shortcuts, enabled = connected) {
-                    status = if (PhoneLink.runShortcut(name)) "Asking the iPhone…" else "The iPhone app isn't connected."
+                    status = if (PhoneLink.runShortcut(name)) words(R.string.sc_asking) else words(R.string.link_no_iphone_app)
                 }
             }
         }
         if (names.isEmpty()) {
-            item { Footnote("Choose shortcuts in Galaxios on the iPhone, under Watch > Shortcuts on Watch.") }
+            item { Footnote(words(R.string.sc_choose)) }
         } else {
             item {
-                Footnote("They run on the iPhone. Unless Galaxios is open there, tap its notification to run it.")
+                Footnote(words(R.string.sc_run_hint))
             }
         }
     }
