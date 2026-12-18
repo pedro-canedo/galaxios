@@ -48,6 +48,8 @@ android {
         }
     }
 
+    // The words of the components the health app shares, in every language
+    sourceSets["main"].res.srcDirs("src/main/res", "src/ui/res")
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

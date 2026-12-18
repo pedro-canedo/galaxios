@@ -121,6 +121,9 @@ class MainActivity : ComponentActivity() {
                             onTurnOnBluetooth = { turnOnBluetooth() }
                         )
                     }
+                    composable("functions") {
+                        com.watchbridge.ui.screens.FunctionsScreen(onNavigateTo = { navController.navigate(it) })
+                    }
                     composable("pairing") {
                         PairingScreen(
                             onStartAdvertising = {

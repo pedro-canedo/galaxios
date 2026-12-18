@@ -1,6 +1,12 @@
 package com.watchbridge.ui.screens
 
+import android.content.Context
 import android.content.Intent
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -8,11 +14,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -20,18 +24,20 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material.Icon
-import androidx.compose.ui.text.style.TextAlign
 import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
 import com.watchbridge.R
@@ -52,21 +58,23 @@ import com.watchbridge.ui.FindPhoneActivity
 import com.watchbridge.ui.GlanceActivity
 import com.watchbridge.ui.WorkoutActivity
 import com.watchbridge.ui.components.CapsuleButton
-import com.watchbridge.ui.components.CircleButton
+import com.watchbridge.ui.components.LineIcon
 import com.watchbridge.ui.components.NavigationRow
 import com.watchbridge.ui.components.Platter
 import com.watchbridge.ui.components.Ring
-import com.watchbridge.ui.components.Spinner
 import com.watchbridge.ui.components.WatchList
+import com.watchbridge.ui.components.pressable
+import com.watchbridge.ui.theme.Elo
+import com.watchbridge.ui.theme.EloIcons
 import com.watchbridge.ui.theme.NumberStyle
-import com.watchbridge.ui.theme.SystemColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 
 /**
- * Like the Smart Stack of an Apple Watch: the iPhone, round buttons for what it can do, and
- * cards that show the thing itself instead of only its name.
+ * In two seconds, whether the iPhone answers; in five, an action started. The iPhone's state on
+ * top, three round buttons, today's steps and heart, and every function one row away. Music,
+ * calendar, weather and the verse wait below the fold.
  */
 @Composable
 fun HomeScreen(
@@ -81,7 +89,6 @@ fun HomeScreen(
     onNavigateTo: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
-    val hasHealthSensors = remember { com.watchbridge.phone.HealthSensors.isInstalled(context) }
     val phone by PhoneSwitch.current(context).collectAsState()
     val noMedia = remember { MutableStateFlow(AmsMediaManager.MediaState()) }
     val media by (WatchBridgeService.mediaManager?.state ?: noMedia).collectAsState()
@@ -99,37 +106,33 @@ fun HomeScreen(
         value = withContext(Dispatchers.IO) { HealthSummary.read(store) }
     }
     val goal by PhoneLink.stepGoal.collectAsState()
-    fun open(activity: Class<*>) = context.startActivity(Intent(context, activity))
 
-    val status = statusOf(state, usingAndroid)
-    WatchList(null, status.color) {
-        item { PhoneHeader(status, battery.takeIf { state == State.READY }) }
+    WatchList(null) {
+        item { StatusLine(state, usingAndroid, battery, onReconnect) }
 
         if (usingAndroid) {
-            item { CapsuleButton("Switch to iPhone", icon = R.drawable.ic_swap) { switchToIphone(context) } }
+            item {
+                CapsuleButton(stringResource(R.string.home_switch_to_iphone), EloIcons.Refresh) {
+                    switchToIphone(context)
+                }
+            }
         } else when (state) {
             State.BLUETOOTH_OFF -> item {
-                CapsuleButton("Turn On Bluetooth", icon = R.drawable.ic_bluetooth, onClick = onTurnOnBluetooth)
+                CapsuleButton(stringResource(R.string.home_turn_on_bluetooth), EloIcons.Link, onClick = onTurnOnBluetooth)
             }
             State.IDLE, State.FAILED -> item {
                 // A phone paired before is reconnected directly; pairing is only for a first phone
                 val paired = remember(state) { BondManager(context).hasPairedPhone() }
                 CapsuleButton(
-                    if (paired) "Reconnect" else "Pair iPhone", icon = R.drawable.ic_bluetooth,
+                    stringResource(if (paired) R.string.home_reconnect else R.string.home_pair), EloIcons.Link,
                     onClick = if (paired) onReconnect else onNavigateToPairing
                 )
             }
-            State.DISCONNECTED, State.WAITING_TO_RECONNECT, State.WAITING_FOR_PHONE -> item {
-                CapsuleButton("Reconnect", icon = R.drawable.ic_bluetooth, onClick = onReconnect)
-            }
             State.NOT_SHARING -> item {
                 Text(
-                    "On the iPhone, open Settings > Bluetooth, tap ⓘ next to this watch and turn on " +
-                        "Share System Notifications.",
-                    style = MaterialTheme.typography.caption2,
-                    color = SystemColors.SecondaryLabel,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
+                    stringResource(R.string.home_share_hint), style = MaterialTheme.typography.caption2,
+                    color = Elo.SecondaryLabel, textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp)
                 )
             }
             else -> Unit
@@ -137,275 +140,281 @@ fun HomeScreen(
 
         if (!usingAndroid) item {
             Row(
-                Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(9.dp, Alignment.CenterHorizontally)
+                Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
             ) {
-                CircleButton(R.drawable.ic_find, "Find iPhone", SystemColors.Green) {
-                    open(FindPhoneActivity::class.java)
+                QuickButton(EloIcons.Phone, stringResource(R.string.home_phone), filled = true, onClick = onNavigateToPhone)
+                QuickButton(EloIcons.Camera, stringResource(R.string.home_camera)) {
+                    context.startActivity(Intent(context, CameraRemoteActivity::class.java))
                 }
-                CircleButton(R.drawable.ic_camera, "Camera") { open(CameraRemoteActivity::class.java) }
-                CircleButton(R.drawable.ic_swap, "Use with Android") {
-                    PhoneSwitch.use(context, PhoneSwitch.Phone.ANDROID)
-                }
+                QuickButton(EloIcons.Music, stringResource(R.string.home_music), tint = Elo.Label, onClick = onNavigateToMedia)
             }
         }
 
-        // Today's verse first: something to read at a glance, once a day
-        if (!usingAndroid) item {
-            val verse by PhoneLink.verse.collectAsState()
-            verse?.let { VerseCard(it) { onNavigateTo("verse") } }
-        }
         item { ActivityCard(health, goal, onNavigateToHealth) }
-        item {
-            Platter(
-                brush = Brush.linearGradient(listOf(Color(0xFF1F5C2E), Color(0xFF12351B))),
-                onClick = { open(WorkoutActivity::class.java) }
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(painterResource(R.drawable.ic_run), null, Modifier.size(30.dp), tint = SystemColors.Green)
-                    Column(Modifier.padding(start = 10.dp)) {
-                        Text("Workout", style = MaterialTheme.typography.title3)
-                        Detail("Map, pace, heart rate")
-                    }
-                }
-            }
-        }
+        item { NavigationRow(stringResource(R.string.home_functions), EloIcons.Grid) { onNavigateTo("functions") } }
 
         if (!usingAndroid) {
+            item { MediaCard(media, onNavigateToMedia) }
+            item { AgendaCard(agenda, now) { context.startActivity(GlanceActivity.intent(context, calendar = true)) } }
+            item { WeatherCard(weather, now) { context.startActivity(GlanceActivity.intent(context, calendar = false)) } }
             item {
-                val book = remember { com.watchbridge.classic.Phonebook.get(context) }
-                val calls by book.calls.collectAsState()
-                Platter(onClick = onNavigateToPhone) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(painterResource(R.drawable.ic_phone), null, Modifier.size(28.dp), tint = SystemColors.Green)
-                        Column(Modifier.padding(start = 10.dp)) {
-                            Text("Phone", style = MaterialTheme.typography.title3)
-                            val last = calls.firstOrNull()
-                            Detail(if (last != null) last.name.ifBlank { last.number } else "Contacts and calls")
-                        }
-                    }
-                }
-            }
-            item {
-                Platter(onClick = onNavigateToShare) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(painterResource(R.drawable.ic_swap), null, Modifier.size(28.dp), tint = SystemColors.Indigo)
-                        Column(Modifier.padding(start = 10.dp)) {
-                            Text("Share", style = MaterialTheme.typography.title3)
-                            Detail("Clipboard and files")
-                        }
-                    }
-                }
-            }
-            item {
-                Platter(onClick = { onNavigateTo("voice") }) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(painterResource(R.drawable.ic_mic), null, Modifier.size(28.dp), tint = SystemColors.Orange)
-                        Column(Modifier.padding(start = 10.dp)) {
-                            Text("Voice", style = MaterialTheme.typography.title3)
-                            Detail("Reminders and memos")
-                        }
-                    }
-                }
-            }
-            item {
-                Platter(onClick = { onNavigateTo("shortcuts") }) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(painterResource(R.drawable.ic_shortcuts), null, Modifier.size(28.dp), tint = SystemColors.Indigo)
-                        Column(Modifier.padding(start = 10.dp)) {
-                            Text("Shortcuts", style = MaterialTheme.typography.title3)
-                            Detail("Run them on the iPhone")
-                        }
-                    }
-                }
-            }
-            // Samsung's health sensors, where Galaxios Health is installed (health/README.md)
-            if (hasHealthSensors) item {
-                Platter(onClick = { com.watchbridge.phone.HealthSensors.open(context) }) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(painterResource(R.drawable.ic_health), null, Modifier.size(28.dp), tint = SystemColors.Pink)
-                        Column(Modifier.padding(start = 10.dp)) {
-                            Text("Measure", style = MaterialTheme.typography.title3)
-                            Detail("Heart, blood oxygen, stress, body")
-                        }
-                    }
-                }
-            }
-            item {
-                WeatherCard(weather, now) { context.startActivity(GlanceActivity.intent(context, calendar = false)) }
-            }
-            item {
-                AgendaCard(agenda, now) { context.startActivity(GlanceActivity.intent(context, calendar = true)) }
+                val verse by PhoneLink.verse.collectAsState()
+                verse?.let { VerseCard(it) { onNavigateTo("verse") } }
             }
         }
-        item { MediaCard(media, onNavigateToMedia) }
-        item { NavigationRow("Settings", R.drawable.ic_settings, SystemColors.Gray, onClick = onNavigateToSettings) }
     }
 }
 
-private class Status(val text: String, val detail: String?, val color: Color, val busy: Boolean = false)
-
-private fun statusOf(state: State, usingAndroid: Boolean): Status {
-    if (usingAndroid) return Status(
-        "Using Android", if (state == State.READY) "Your iPhone is quiet" else "iPhone not connected", SystemColors.Gray
-    )
-    return when (state) {
-        State.IDLE -> Status("Not Connected", null, SystemColors.Gray)
-        State.ADVERTISING -> Status("Ready to Pair", null, SystemColors.Blue, busy = true)
-        State.CONNECTING, State.CONNECTED, State.RECONNECTING ->
-            Status("Connecting…", null, SystemColors.Blue, busy = true)
-        State.READY -> Status("iPhone", "Connected", SystemColors.Green)
-        State.NOT_SHARING -> Status("No Notifications", "The iPhone isn't sharing them", SystemColors.Orange)
-        State.DISCONNECTED -> Status("Disconnected", null, SystemColors.Red)
-        State.WAITING_TO_RECONNECT -> Status("Disconnected", "Trying again soon", SystemColors.Orange)
-        State.WAITING_FOR_PHONE -> Status("Out of Reach", "Connects when it's near", SystemColors.Orange)
-        State.BLUETOOTH_OFF -> Status("Bluetooth Off", null, SystemColors.Red)
-        State.FAILED -> Status("Not Paired", null, SystemColors.Red)
-    }
-}
-
-/** The iPhone with its battery around it, like the Batteries widget of iOS. */
+/** Every function of the app, one row each. */
 @Composable
-private fun PhoneHeader(status: Status, battery: PhoneBattery?) {
-    Column(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        val color = when {
-            battery == null -> status.color
-            battery.isLow -> SystemColors.Red
-            else -> SystemColors.Green
-        }
-        Box(
-            if (battery == null) Modifier
-            else Modifier.clearAndSetSemantics { contentDescription = battery.description },
-            contentAlignment = Alignment.TopCenter
-        ) {
-            Ring((battery?.level ?: 0) / 100f, color, Modifier.size(60.dp), 6.dp) {
-                if (status.busy) Spinner(size = 26.dp)
-                else Icon(painterResource(R.drawable.ic_phone), null, Modifier.size(28.dp), tint = Color.White)
+fun FunctionsScreen(onNavigateTo: (String) -> Unit) {
+    val context = LocalContext.current
+    val hasHealthSensors = remember { com.watchbridge.phone.HealthSensors.isInstalled(context) }
+    val phone by PhoneSwitch.current(context).collectAsState()
+    fun open(activity: Class<*>) = context.startActivity(Intent(context, activity))
+
+    WatchList(stringResource(R.string.home_functions)) {
+        item {
+            NavigationRow(stringResource(R.string.fn_workout), EloIcons.Run, stringResource(R.string.fn_workout_detail)) {
+                open(WorkoutActivity::class.java)
             }
-            // On the ring, with the ring cut away around it
-            if (battery?.isCharging == true) Box(
-                Modifier.offset(y = (-5).dp).size(17.dp).background(Color.Black, CircleShape),
-                contentAlignment = Alignment.Center
-            ) { Icon(painterResource(R.drawable.ic_flash), null, Modifier.size(16.dp), tint = color) }
         }
-        if (battery == null) {
-            Text(status.text, style = MaterialTheme.typography.title2, modifier = Modifier.padding(top = 6.dp))
-            if (status.detail != null) Detail(status.detail)
-        } else {
-            Text("${battery.level}%", style = NumberStyle, modifier = Modifier.padding(top = 5.dp))
-            Detail("${status.text} · ${battery.status ?: status.detail}")
+        // Samsung's health sensors, where Elo Health is installed (health/README.md)
+        if (hasHealthSensors) item {
+            NavigationRow(stringResource(R.string.fn_measure), EloIcons.Pulse, stringResource(R.string.fn_measure_detail)) {
+                com.watchbridge.phone.HealthSensors.open(context)
+            }
+        }
+        item {
+            NavigationRow(stringResource(R.string.fn_health), EloIcons.Heart, stringResource(R.string.fn_health_detail)) {
+                onNavigateTo("health")
+            }
+        }
+        item { NavigationRow(stringResource(R.string.home_phone), EloIcons.Phone) { onNavigateTo("phone") } }
+        item {
+            NavigationRow(stringResource(R.string.fn_share), EloIcons.Share, stringResource(R.string.fn_share_detail)) {
+                onNavigateTo("share")
+            }
+        }
+        item {
+            NavigationRow(stringResource(R.string.fn_voice), EloIcons.Mic, stringResource(R.string.fn_voice_detail)) {
+                onNavigateTo("voice")
+            }
+        }
+        item {
+            NavigationRow(stringResource(R.string.fn_shortcuts), EloIcons.Star, stringResource(R.string.fn_shortcuts_detail)) {
+                onNavigateTo("shortcuts")
+            }
+        }
+        item { NavigationRow(stringResource(R.string.home_music), EloIcons.Music) { onNavigateTo("media") } }
+        item {
+            NavigationRow(stringResource(R.string.home_weather), EloIcons.Sun) {
+                context.startActivity(GlanceActivity.intent(context, calendar = false))
+            }
+        }
+        item {
+            NavigationRow(stringResource(R.string.home_calendar), EloIcons.Time) {
+                context.startActivity(GlanceActivity.intent(context, calendar = true))
+            }
+        }
+        item { NavigationRow(stringResource(R.string.fn_find), EloIcons.Pin) { open(FindPhoneActivity::class.java) } }
+        if (phone != PhoneSwitch.Phone.ANDROID) item {
+            NavigationRow(stringResource(R.string.fn_use_android), EloIcons.Refresh) {
+                PhoneSwitch.use(context, PhoneSwitch.Phone.ANDROID)
+            }
+        }
+        item { NavigationRow(stringResource(R.string.fn_settings), EloIcons.Grid) { onNavigateTo("settings") } }
+    }
+}
+
+/**
+ * The iPhone's state, read first: a mint check with its battery when all is well, a coral capsule
+ * when it isn't, and a turning arrow while it connects.
+ */
+@Composable
+private fun StatusLine(state: State, usingAndroid: Boolean, battery: PhoneBattery?, onReconnect: () -> Unit) {
+    val ok = state == State.READY && !usingAndroid
+    val busy = !usingAndroid &&
+        (state == State.ADVERTISING || state == State.CONNECTING || state == State.CONNECTED || state == State.RECONNECTING)
+    Box(Modifier.fillMaxWidth().padding(bottom = 2.dp), contentAlignment = Alignment.Center) {
+        when {
+            ok -> Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.semantics(mergeDescendants = true) { heading() }
+            ) {
+                Icon(EloIcons.Check, null, Modifier.size(14.dp), tint = Elo.Confirm)
+                Text(
+                    if (battery != null) stringResource(R.string.home_iphone_battery, battery.level)
+                    else stringResource(R.string.home_iphone_connected),
+                    style = MaterialTheme.typography.caption1, color = Elo.Confirm,
+                    modifier = Modifier.padding(start = 4.dp)
+                )
+            }
+            busy -> {
+                val turn by rememberInfiniteTransition(label = "connecting")
+                    .animateFloat(0f, 360f, infiniteRepeatable(tween(1000, easing = LinearEasing)), label = "turn")
+                val label = stringResource(
+                    if (state == State.ADVERTISING) R.string.home_ready_to_pair else R.string.home_connecting
+                )
+                Icon(
+                    EloIcons.Refresh, label, Modifier.size(22.dp).rotate(turn), tint = Elo.Action
+                )
+            }
+            else -> {
+                val text = stringResource(
+                    when {
+                        usingAndroid -> R.string.home_using_android
+                        state == State.BLUETOOTH_OFF -> R.string.home_bluetooth_off
+                        state == State.FAILED -> R.string.home_not_paired
+                        state == State.NOT_SHARING -> R.string.home_no_notifications
+                        state == State.WAITING_FOR_PHONE -> R.string.home_out_of_reach
+                        else -> R.string.home_offline
+                    }
+                )
+                Row(
+                    Modifier.pressable(enabled = !usingAndroid, onClick = onReconnect)
+                        .background(if (usingAndroid) Elo.Surface else Elo.Attention, CircleShape)
+                        .padding(horizontal = 14.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val ink = if (usingAndroid) Elo.Label else Elo.OnAction
+                    Icon(EloIcons.Warn, null, Modifier.size(16.dp), tint = ink)
+                    Text(
+                        text, style = MaterialTheme.typography.button, color = ink, textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(start = 6.dp)
+                    )
+                }
+            }
         }
     }
+}
+
+/** A round button of the three on top: the first filled, the others dark. */
+@Composable
+private fun QuickButton(
+    icon: ImageVector, label: String, filled: Boolean = false, tint: Color = Elo.Action, onClick: () -> Unit
+) = Box(
+    Modifier.size(46.dp).pressable(label = label, onClick = onClick)
+        .background(if (filled) Elo.Confirm else Elo.Surface, CircleShape),
+    contentAlignment = Alignment.Center
+) {
+    Icon(icon, label, Modifier.size(22.dp), tint = if (filled) Elo.OnAction else tint)
+}
+
+/** Today's steps against the goal, with the last heart rate. */
+@Composable
+private fun ActivityCard(health: HealthSummary, goal: Int, onClick: () -> Unit) {
+    val steps = "%,d".format(health.steps)
+    val target = compact(LocalContext.current, goal)
+    val description = stringResource(R.string.home_steps_a11y, steps, "%,d".format(goal))
+    Platter(
+        Modifier.clearAndSetSemantics { contentDescription = description },
+        onClick = onClick
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Ring(health.steps.toFloat() / goal, Elo.Action, Modifier.size(44.dp), 5.dp) {
+                LineIcon(EloIcons.Run, size = 20.dp)
+            }
+            Column(Modifier.padding(start = 10.dp)) {
+                Row {
+                    Text(steps, style = NumberStyle.copy(fontSize = 22.sp), modifier = Modifier.alignByBaseline())
+                    Text(
+                        stringResource(R.string.home_steps_of, target), style = MaterialTheme.typography.caption2,
+                        color = Elo.SecondaryLabel, modifier = Modifier.padding(start = 3.dp).alignByBaseline()
+                    )
+                }
+                if (health.bpm != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(EloIcons.Heart, null, Modifier.size(13.dp), tint = Elo.Attention)
+                    Text(
+                        stringResource(R.string.home_bpm, health.bpm), style = MaterialTheme.typography.caption1,
+                        color = Elo.SecondaryLabel, modifier = Modifier.padding(start = 4.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** 10000 as "10k", or "10 mil" in Portuguese. */
+private fun compact(context: Context, value: Int): String {
+    if (value < 1000 || value % 1000 != 0) return "%,d".format(value)
+    val thousands = value / 1000
+    return if (context.resources.configuration.locales[0].language == "pt") "$thousands mil" else "${thousands}k"
 }
 
 @Composable
 private fun Detail(text: String) = Text(
-    text, style = MaterialTheme.typography.caption1, color = MaterialTheme.colors.onSurfaceVariant,
-    maxLines = 1, overflow = TextOverflow.Ellipsis
+    text, style = MaterialTheme.typography.caption2, color = MaterialTheme.colors.onSurfaceVariant
 )
 
+/** A card below the fold: a line symbol, a title and one line about it. */
 @Composable
-private fun ActivityCard(health: HealthSummary, goal: Int, onClick: () -> Unit) = Platter(onClick = onClick) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Ring(health.steps.toFloat() / goal, SystemColors.Pink, Modifier.size(50.dp), 8.dp) {
-            Icon(painterResource(R.drawable.ic_steps), null, Modifier.size(16.dp), tint = SystemColors.Pink)
-        }
-        Column(Modifier.padding(start = 12.dp)) {
-            Text("%,d".format(health.steps), style = NumberStyle.copy(fontSize = 21.sp), color = SystemColors.Pink)
-            Detail("of %,d steps".format(goal))
-            if (health.bpm != null) Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(painterResource(R.drawable.ic_health), null, Modifier.size(12.dp), tint = SystemColors.Red)
-                Text(
-                    "${health.bpm} BPM", style = MaterialTheme.typography.caption1,
-                    modifier = Modifier.padding(start = 4.dp)
-                )
+private fun InfoCard(icon: ImageVector, title: String, detail: String?, onClick: () -> Unit) =
+    Platter(onClick = onClick) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            LineIcon(icon)
+            Column(Modifier.padding(start = 10.dp)) {
+                Text(title, style = MaterialTheme.typography.body1)
+                if (detail != null) Detail(detail)
             }
         }
     }
+
+@Composable
+private fun MediaCard(media: AmsMediaManager.MediaState, onClick: () -> Unit) = InfoCard(
+    EloIcons.Music,
+    media.title.ifEmpty { media.playerName.ifEmpty { stringResource(R.string.home_now_playing) } },
+    media.artist.ifEmpty { if (media.hasPlayer) media.playerName else stringResource(R.string.home_not_playing) },
+    onClick
+)
+
+@Composable
+private fun AgendaCard(agenda: Agenda?, now: Long, onClick: () -> Unit) {
+    val context = LocalContext.current
+    val next = agenda?.next(now)
+    InfoCard(
+        EloIcons.Time,
+        next?.title ?: stringResource(if (agenda == null) R.string.home_calendar else R.string.home_no_events),
+        when {
+            next != null -> dayAndTime(context, next)
+            agenda == null -> stringResource(R.string.home_turn_on_in_iphone)
+            agenda.reminders.isEmpty() -> stringResource(R.string.home_nothing_else)
+            else -> null
+        },
+        onClick
+    )
 }
 
 @Composable
 private fun WeatherCard(weather: Weather?, now: Long, onClick: () -> Unit) {
     val current = weather?.now(now)
-    Platter(brush = skyOf(current?.second), onClick = onClick) {
-        if (weather == null || current == null) {
-            Text("Weather", style = MaterialTheme.typography.title3)
-            Detail("Turn on in the iPhone app")
-        } else Row(verticalAlignment = Alignment.CenterVertically) {
+    if (weather == null || current == null) {
+        InfoCard(EloIcons.Sun, stringResource(R.string.home_weather), stringResource(R.string.home_turn_on_in_iphone), onClick)
+        return
+    }
+    Platter(onClick = onClick) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(
-                    weather.place, style = MaterialTheme.typography.caption1.copy(fontWeight = FontWeight.SemiBold),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis
-                )
-                Text("${current.first}°", style = MaterialTheme.typography.display3)
+                Text(weather.place, style = MaterialTheme.typography.caption1, color = Elo.SecondaryLabel)
+                Text("${current.first}°", style = NumberStyle)
             }
             Column(horizontalAlignment = Alignment.End) {
                 Image(painterResource(current.second.icon), current.second.title, Modifier.size(24.dp))
-                Text("H:${weather.high}° L:${weather.low}°", style = MaterialTheme.typography.caption3)
+                Text(
+                    stringResource(R.string.home_high_low, weather.high, weather.low),
+                    style = MaterialTheme.typography.caption3, color = Elo.SecondaryLabel
+                )
             }
         }
     }
 }
 
+/** Today's verse, as the iPhone sends it each day. */
 @Composable
-private fun AgendaCard(agenda: Agenda?, now: Long, onClick: () -> Unit) = Platter(onClick = onClick) {
-    val context = LocalContext.current
-    val next = agenda?.next(now)
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier.size(width = 4.dp, height = 34.dp)
-                .background(next?.let { Color(it.color) } ?: SystemColors.Red, CircleShape)
-        )
-        Column(Modifier.padding(start = 9.dp)) {
-            Text(
-                next?.title ?: if (agenda == null) "Calendar" else "No Upcoming Events",
-                style = MaterialTheme.typography.title3, maxLines = 1, overflow = TextOverflow.Ellipsis
-            )
-            Detail(
-                when {
-                    next != null -> dayAndTime(context, next)
-                    agenda == null -> "Turn on in the iPhone app"
-                    agenda.reminders.isEmpty() -> "Nothing else either"
-                    else -> "${agenda.reminders.size} reminder" + if (agenda.reminders.size == 1) "" else "s"
-                }
-            )
-        }
-    }
+private fun VerseCard(verse: com.watchbridge.phone.Verse, onClick: () -> Unit) = Platter(onClick = onClick) {
+    Text(stringResource(R.string.home_verse), style = MaterialTheme.typography.caption1, color = Elo.Action)
+    Text(verse.english, style = MaterialTheme.typography.body2, modifier = Modifier.padding(top = 2.dp))
+    Detail(verse.reference)
 }
 
-@Composable
-private fun MediaCard(media: AmsMediaManager.MediaState, onClick: () -> Unit) = Platter(onClick = onClick) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier.size(38.dp).background(
-                Brush.linearGradient(listOf(Color(0xFFFB5C74), Color(0xFFFA233B))), RoundedCornerShape(9.dp)
-            ),
-            contentAlignment = Alignment.Center
-        ) { Icon(painterResource(R.drawable.ic_music_note), null, Modifier.size(20.dp), tint = Color.White) }
-        Column(Modifier.padding(start = 10.dp)) {
-            Text(
-                media.title.ifEmpty { media.playerName.ifEmpty { "Now Playing" } },
-                style = MaterialTheme.typography.title3, maxLines = 1, overflow = TextOverflow.Ellipsis
-            )
-            Detail(media.artist.ifEmpty { if (media.hasPlayer) media.playerName else "Not playing" })
-        }
-    }
-}
-
-/** Today's verse from the Quran, as the iPhone sends it each day. */
-@Composable
-private fun VerseCard(verse: com.watchbridge.phone.Verse, onClick: () -> Unit) {
-    Platter(
-        brush = Brush.linearGradient(listOf(Color(0xFF1C3B36), Color(0xFF0F2420))),
-        onClick = onClick
-    ) {
-        Column {
-            Text("Today's Verse", style = MaterialTheme.typography.caption1, color = SystemColors.Teal)
-            Text(
-                verse.english, style = MaterialTheme.typography.body2, maxLines = 3,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp)
-            )
-            Detail(verse.reference)
-        }
-    }
-}

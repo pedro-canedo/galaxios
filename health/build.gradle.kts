@@ -43,6 +43,8 @@ android {
         "../app/src/main/java/com/watchbridge/ui/components",
         "../app/src/main/java/com/watchbridge/ui/theme"
     )
+    // The words the shared components show, in every language
+    sourceSets["main"].res.srcDirs("src/main/res", "../app/src/ui/res")
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The words of the components shared by Elo and Elo Health -->
+<resources>
+    <string name="ui_yes">Yes</string>
+    <string name="ui_no">No</string>
+    <string name="ui_on">On</string>
+    <string name="ui_off">Off</string>
+</resources>

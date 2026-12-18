@@ -21,7 +21,7 @@
     <application
         android:allowBackup="false"
         android:icon="@drawable/ic_launcher_health"
-        android:label="Galaxios Health"
+        android:label="@string/health_app_name"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.DeviceDefault">
 

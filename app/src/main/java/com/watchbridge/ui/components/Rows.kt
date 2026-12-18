@@ -51,18 +51,26 @@ import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material.Icon
 import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import com.watchbridge.R
+import com.watchbridge.ui.theme.Elo
+import com.watchbridge.ui.theme.EloIcons
 import com.watchbridge.ui.theme.SystemColors
+import com.watchbridge.ui.theme.contentOn
+import com.watchbridge.ui.theme.NumberStyle
+import androidx.compose.ui.unit.sp
 
-val PlatterShape = RoundedCornerShape(24.dp)
+val PlatterShape = RoundedCornerShape(26.dp)
 
-/** Pressing makes a thing smaller and dimmer, as on an Apple Watch. */
+/** Pressing makes a thing a little smaller and dimmer, in 100 ms. */
 @Composable
 fun Modifier.pressable(
     enabled: Boolean = true, label: String? = null, role: Role = Role.Button, onClick: () -> Unit
 ): Modifier {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    val shrink by animateFloatAsState(if (pressed) 0.94f else 1f, label = "press")
+    val shrink by animateFloatAsState(if (pressed) 0.95f else 1f, tween(100), label = "press")
     return graphicsLayer {
         scaleX = shrink
         scaleY = shrink
@@ -90,86 +98,123 @@ fun Platter(
     )
 }
 
-/** A white symbol on a round colored badge. */
+/** A line symbol in the action color, where there used to be a colored badge. */
 @Composable
 fun IconBadge(@DrawableRes icon: Int, color: Color, size: Dp = 30.dp) {
-    Box(Modifier.size(size).background(color, CircleShape), contentAlignment = Alignment.Center) {
-        Icon(painterResource(icon), null, Modifier.size(size * 0.58f), tint = Color.White)
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        Icon(painterResource(icon), null, Modifier.size(size * 0.72f), tint = color)
     }
 }
 
-/** A list row that opens something. */
+/** An Elo line symbol, in the action color. */
+@Composable
+fun LineIcon(icon: ImageVector, modifier: Modifier = Modifier, tint: Color = Elo.Action, size: Dp = 22.dp) =
+    Icon(icon, null, modifier.size(size), tint = tint)
+
+/** A list row that opens something: symbol, words that grow with the text, and a chevron. */
 @Composable
 fun NavigationRow(
     title: String, @DrawableRes icon: Int, color: Color, detail: String? = null, onClick: () -> Unit
-) {
+) = NavigationRow(title, detail, onClick) {
+    Icon(painterResource(icon), null, Modifier.size(22.dp), tint = Elo.Action)
+}
+
+/** The same row, with one of Elo's own symbols. */
+@Composable
+fun NavigationRow(title: String, icon: ImageVector, detail: String? = null, onClick: () -> Unit) =
+    NavigationRow(title, detail, onClick) { LineIcon(icon) }
+
+@Composable
+private fun NavigationRow(title: String, detail: String?, onClick: () -> Unit, symbol: @Composable () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().pressable(onClick = onClick).background(SystemColors.Platter, PlatterShape)
-            .defaultMinSize(minHeight = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().pressable(onClick = onClick).background(Elo.Surface, PlatterShape)
+            .defaultMinSize(minHeight = 52.dp).padding(start = 14.dp, end = 12.dp, top = 9.dp, bottom = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        IconBadge(icon, color)
-        RowText(title, detail, Modifier.padding(start = 10.dp))
+        symbol()
+        RowText(title, detail, Modifier.weight(1f).padding(start = 10.dp, end = 6.dp))
+        Icon(EloIcons.Chevron, null, Modifier.size(16.dp), tint = Elo.SecondaryLabel)
     }
 }
 
+/** Never cut: a long title takes a second line, and the detail as many as it needs. */
 @Composable
 private fun RowText(title: String, detail: String?, modifier: Modifier = Modifier) {
     Column(modifier) {
-        Text(title, style = MaterialTheme.typography.body1, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(title, style = MaterialTheme.typography.body1)
         if (detail != null) Text(
-            detail, style = MaterialTheme.typography.caption3, maxLines = 3, overflow = TextOverflow.Ellipsis,
-            color = MaterialTheme.colors.onSurfaceVariant
+            detail, style = MaterialTheme.typography.caption2, color = MaterialTheme.colors.onSurfaceVariant
         )
     }
 }
 
-/** A list row with a green switch. */
+/** A list row that turns something on or off, saying which: a mint "Yes" or a gray "No". */
 @Composable
 fun SwitchRow(
     title: String, checked: Boolean, detail: String? = null, @DrawableRes icon: Int? = null,
     onCheckedChange: (Boolean) -> Unit
 ) {
+    val state = stringResource(if (checked) R.string.ui_on else R.string.ui_off)
     Row(
-        Modifier.fillMaxWidth().semantics { stateDescription = if (checked) "On" else "Off" }
+        Modifier.fillMaxWidth().semantics { stateDescription = state }
             .pressable(role = Role.Switch) { onCheckedChange(!checked) }
-            .background(SystemColors.Platter, PlatterShape)
-            .defaultMinSize(minHeight = 48.dp).padding(start = 14.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+            .background(Elo.Surface, PlatterShape)
+            .defaultMinSize(minHeight = 52.dp).padding(start = 14.dp, end = 14.dp, top = 9.dp, bottom = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (icon != null) Icon(painterResource(icon), null, Modifier.padding(end = 9.dp).size(20.dp))
+        if (icon != null) Icon(painterResource(icon), null, Modifier.padding(end = 9.dp).size(20.dp), tint = Elo.Action)
         RowText(title, detail, Modifier.weight(1f).padding(end = 8.dp))
-        IosSwitch(checked)
+        YesNo(checked)
     }
 }
 
 @Composable
-private fun IosSwitch(on: Boolean) {
-    val track by animateColorAsState(if (on) SystemColors.Green else SystemColors.Track, label = "track")
-    val at by animateDpAsState(if (on) 14.dp else 0.dp, label = "thumb")
-    Box(Modifier.size(width = 40.dp, height = 26.dp).background(track, CircleShape).padding(2.dp)) {
-        Box(Modifier.offset(x = at).size(22.dp).background(Color.White, CircleShape))
+private fun YesNo(on: Boolean) {
+    val color by animateColorAsState(if (on) Elo.Confirm else Elo.SecondaryLabel, tween(180), label = "yes")
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (on) Icon(EloIcons.Check, null, Modifier.padding(end = 3.dp).size(14.dp), tint = color)
+        Text(
+            stringResource(if (on) R.string.ui_yes else R.string.ui_no),
+            style = if (on) MaterialTheme.typography.button else MaterialTheme.typography.caption1, color = color
+        )
     }
 }
 
-/** The main thing to do is filled with color; the others are gray. */
+/** The main thing to do is filled with lilac (mint to confirm, coral to end); the others are dark. */
 @Composable
 fun CapsuleButton(
     label: String, color: Color? = SystemColors.Blue, @DrawableRes icon: Int? = null,
     enabled: Boolean = true, onClick: () -> Unit
+) = CapsuleButton(label, color, enabled, onClick) { tint ->
+    if (icon != null) Icon(painterResource(icon), null, Modifier.padding(end = 7.dp).size(18.dp), tint = tint)
+}
+
+/** The same button, with one of Elo's own symbols. */
+@Composable
+fun CapsuleButton(
+    label: String, icon: ImageVector, color: Color? = SystemColors.Blue, enabled: Boolean = true, onClick: () -> Unit
+) = CapsuleButton(label, color, enabled, onClick) { tint ->
+    Icon(icon, null, Modifier.padding(end = 7.dp).size(18.dp), tint = tint)
+}
+
+@Composable
+private fun CapsuleButton(
+    label: String, color: Color?, enabled: Boolean, onClick: () -> Unit, symbol: @Composable (Color) -> Unit
 ) {
+    val fill = color ?: Elo.Surface
+    val tint = contentOn(fill).let { if (enabled) it else it.copy(alpha = 0.4f) }
     Row(
-        Modifier.fillMaxWidth().pressable(enabled, onClick = onClick)
-            .background(color ?: SystemColors.Platter, CircleShape)
-            .defaultMinSize(minHeight = 44.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp).pressable(enabled, onClick = onClick)
+            .background(if (enabled) fill else Elo.Track, CircleShape)
+            .defaultMinSize(minHeight = 48.dp).padding(horizontal = 16.dp, vertical = 9.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
     ) {
-        if (icon != null) Icon(painterResource(icon), null, Modifier.padding(end = 7.dp).size(18.dp))
-        Text(label, style = MaterialTheme.typography.button, textAlign = TextAlign.Center, maxLines = 2)
+        symbol(tint)
+        Text(label, style = MaterialTheme.typography.button, color = tint, textAlign = TextAlign.Center)
     }
 }
 
-/** A round button, in its color on a darker shade of it. */
+/** A round button: filled with its color, or dark with the symbol in its color. */
 @Composable
 fun CircleButton(
     @DrawableRes icon: Int, label: String, color: Color = Color.White, size: Dp = 52.dp,
@@ -177,13 +222,11 @@ fun CircleButton(
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
-            Modifier.size(size).pressable(enabled, label, onClick = onClick).background(
-                if (filled) color else if (color == Color.White) SystemColors.Platter else color.copy(alpha = 0.28f),
-                CircleShape
-            ),
+            Modifier.size(size).pressable(enabled, label, onClick = onClick)
+                .background(if (filled) color else Elo.Surface, CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            val symbol = if (filled) Color.White else color
+            val symbol = if (filled) contentOn(color) else color
             Icon(
                 painterResource(icon), label, Modifier.size(size * 0.46f),
                 tint = if (enabled) symbol else symbol.copy(alpha = 0.35f)
@@ -209,7 +252,7 @@ fun Footnote(text: String, color: Color = MaterialTheme.colors.onSurfaceVariant)
     modifier = Modifier.padding(horizontal = 14.dp, vertical = 2.dp)
 )
 
-/** One health value: colored symbol and name, then a large number with a small unit. */
+/** One health value: symbol and name in lilac, then a large number with a small unit. */
 @Composable
 fun MetricCard(
     name: String, @DrawableRes icon: Int, color: Color, value: String, unit: String, detail: String? = null
@@ -221,7 +264,7 @@ fun MetricCard(
         )
     }
     Row {
-        Text(value, style = MaterialTheme.typography.title1, modifier = Modifier.alignByBaseline())
+        Text(value, style = NumberStyle.copy(fontSize = 26.sp), modifier = Modifier.alignByBaseline())
         Text(
             unit, style = MaterialTheme.typography.caption1, color = MaterialTheme.colors.onSurfaceVariant,
             modifier = Modifier.padding(start = 4.dp).alignByBaseline()
@@ -250,21 +293,16 @@ fun Ring(
     }
 }
 
-/** Busy: the spokes of iOS, not a running circle. */
+/** Busy: a lilac arc going round. */
 @Composable
 fun Spinner(modifier: Modifier = Modifier, size: Dp = 30.dp) {
     val transition = rememberInfiniteTransition(label = "spinner")
-    val at by transition.animateFloat(0f, 8f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "spoke")
+    val turn by transition.animateFloat(0f, 360f, infiniteRepeatable(tween(1000, easing = LinearEasing)), label = "turn")
     Canvas(modifier.size(size)) {
-        val length = this.size.minDimension / 2
-        repeat(8) { spoke ->
-            val behind = (at.toInt() - spoke).mod(8)
-            rotate(spoke * 45f) {
-                drawLine(
-                    Color.White.copy(alpha = 1f - behind * 0.11f), Offset(center.x, center.y - length * 0.95f),
-                    Offset(center.x, center.y - length * 0.5f), length * 0.2f, StrokeCap.Round
-                )
-            }
-        }
+        val width = this.size.minDimension * 0.12f
+        val inset = width / 2
+        val area = Size(this.size.width - width, this.size.height - width)
+        drawArc(Elo.Track, 0f, 360f, false, Offset(inset, inset), area, style = Stroke(width))
+        drawArc(Elo.Action, turn, 90f, false, Offset(inset, inset), area, style = Stroke(width, cap = StrokeCap.Round))
     }
 }

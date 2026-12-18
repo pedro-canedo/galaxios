@@ -40,31 +40,29 @@ fun BoxScope.Clock() {
     )
 }
 
-/** Black, with the color of what it's about coming down from the top. */
-fun Modifier.screenBackground(tint: Color): Modifier = background(Color.Black).background(
-    Brush.verticalGradient(0f to tint.copy(alpha = 0.5f), 0.55f to tint.copy(alpha = 0.1f), 1f to Color.Transparent)
-)
+/** Pure black, so the edge of the AMOLED disappears; [tint] is kept for the screens that pass one. */
+@Suppress("UNUSED_PARAMETER")
+fun Modifier.screenBackground(tint: Color): Modifier = background(Color.Black)
 
 /** A screen that isn't a list. */
 @Composable
 fun WatchScreen(tint: Color = Color.Transparent, content: @Composable BoxScope.() -> Unit) {
     Box(Modifier.fillMaxSize().screenBackground(tint), contentAlignment = Alignment.Center) {
         content()
-        Clock()
     }
 }
 
-/** A list under its title, going out of sight below the clock. */
+/** A list under its title, at the top where the clock was. */
 @Composable
 fun WatchList(title: String?, tint: Color = Color.Transparent, content: ScalingLazyListScope.() -> Unit) {
     val state = rememberScalingLazyListState(initialCenterItemIndex = 0)
     Box(Modifier.fillMaxSize().screenBackground(tint)) {
         ScalingLazyColumn(
-            modifier = Modifier.fillMaxSize().fadeUnderClock(),
+            modifier = Modifier.fillMaxSize().fadeAtTop(),
             state = state,
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.Top),
-            contentPadding = PaddingValues(top = 30.dp, start = 9.dp, end = 9.dp, bottom = 64.dp),
+            contentPadding = PaddingValues(top = 20.dp, start = 10.dp, end = 10.dp, bottom = 56.dp),
             autoCentering = null
         ) {
             if (title != null) item {
@@ -75,18 +73,18 @@ fun WatchList(title: String?, tint: Color = Color.Transparent, content: ScalingL
             }
             content()
         }
-        Clock()
         PositionIndicator(scalingLazyListState = state)
     }
 }
 
-private fun Modifier.fadeUnderClock() =
+/** Rows going up past the title fade into the black. */
+private fun Modifier.fadeAtTop() =
     graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
         drawContent()
         drawRect(
             Brush.verticalGradient(
                 0f to Color.Transparent, 0.45f to Color.Black.copy(alpha = 0.1f), 1f to Color.Black,
-                endY = 38.dp.toPx()
+                endY = 22.dp.toPx()
             ),
             blendMode = BlendMode.DstIn
         )
