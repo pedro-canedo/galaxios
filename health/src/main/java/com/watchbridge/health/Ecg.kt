@@ -86,9 +86,11 @@ class Ecg {
             if (trace.size < hz * 5) return null
             // The baseline wanders by several millivolts over 30 s, more than the R peaks rise
             val centred = withoutDrift(trace, hz)
-            // The peaks point up or down depending on the arm the watch is on
-            val up = centred.maxOf { it }
-            val down = -centred.minOf { it }
+            // The peaks point up or down depending on the arm the watch is on. Percentiles, not the
+            // extremes, so one spike as the finger lands can't turn the whole trace over
+            val sorted = centred.sorted()
+            val up = sorted[(sorted.size * 0.99).toInt()]
+            val down = -sorted[(sorted.size * 0.01).toInt()]
             val signal = if (down > up * 1.3f) centred.map { -it } else centred
             val high = signal.sortedDescending()[(signal.size * 0.01).toInt()]
             val threshold = high * 0.55f
