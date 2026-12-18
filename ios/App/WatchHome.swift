@@ -174,6 +174,7 @@ struct WatchFace: View {
 struct QuickActions: View {
     @EnvironmentObject private var link: WatchLink
     @EnvironmentObject private var companion: Companion
+    @State private var showsAll = false
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
@@ -189,11 +190,19 @@ struct QuickActions: View {
                 bubble("Camera", symbol: "camera.fill", isOn: false)
             }
             .disabled(!link.canTalk)
-            NavigationLink { MeasureView(readings: companion.readings) } label: {
+            Menu {
+                ForEach([WatchReading.Kind.heart, .oxygen, .hrv, .ecg, .body, .skin]) { kind in
+                    Button(kind.title, systemImage: kind.symbol) { companion.quickStart(kind) }
+                }
+                Divider()
+                Button("All Measurements", systemImage: "list.bullet") { showsAll = true }
+            } label: {
                 bubble("Measure", symbol: "waveform.path.ecg", isOn: false)
             }
+            .disabled(!link.canTalk)
         }
         .buttonStyle(.plain)
+        .navigationDestination(isPresented: $showsAll) { MeasureView(readings: companion.readings) }
     }
 
     private func bubble(_ title: LocalizedStringKey, symbol: String, isOn: Bool) -> some View {
@@ -333,16 +342,19 @@ struct LatestReadingsStrip: View {
 /// iPhone last sent it.
 struct DayGlance: View {
     @EnvironmentObject private var companion: Companion
+    @Environment(\.openURL) private var openURL
     @ObservedObject var weather: WeatherService
     @ObservedObject var agenda: AgendaService
 
     var body: some View {
         VStack(spacing: 12) {
             if weather.isOn, let now = SentWeather(weather.message) {
-                weatherCard(now)
+                NavigationLink { ForecastView(weather: now) } label: { weatherCard(now) }
+                    .buttonStyle(.plain)
             }
             if agenda.isOn, let next = SentAgenda(agenda.message), !next.upcoming.isEmpty || next.todos > 0 {
-                agendaCard(next)
+                Button { openURL(URL(string: "calshow:\(Date.now.timeIntervalSinceReferenceDate)")!) } label: { agendaCard(next) }
+                    .buttonStyle(.plain)
             }
             if !weather.isOn || !agenda.isOn {
                 HStack(spacing: 10) {
@@ -435,6 +447,8 @@ struct SentWeather {
     struct Hour { var time: Int, temperature: Int, code: Int, isDay: Bool }
     var place: String, temperature: Int, code: Int, isDay: Bool, high: Int, low: Int
     var hours: [Hour]
+    struct Day { var time: Int, code: Int, high: Int, low: Int }
+    var days: [Day]
 
     init?(_ message: Data?) {
         guard let message, let json = try? JSONSerialization.jsonObject(with: message) as? [String: Any],
@@ -452,6 +466,11 @@ struct SentWeather {
         }
         .filter { $0.time > now }
         .prefix(6).map { $0 }
+        days = ((json["days"] as? [[Any]]) ?? []).compactMap { row -> Day? in
+            guard row.count >= 4, let time = row[0] as? Int, let code = row[1] as? Int,
+                  let high = row[2] as? Int, let low = row[3] as? Int else { return nil }
+            return Day(time: time, code: code, high: high, low: low)
+        }
     }
 
     /// The WMO codes Open-Meteo gives.
@@ -602,5 +621,70 @@ struct WatchSummary: View {
 
     static func size(_ megabytes: Int) -> String {
         (Int64(megabytes) * 1_048_576).formatted(.byteCount(style: .file))
+    }
+}
+
+/// The days ahead, as sent to the watch.
+struct ForecastView: View {
+    let weather: SentWeather
+
+    var body: some View {
+        List {
+            Section {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(weather.temperature)°").font(.system(size: 52, weight: .semibold, design: .rounded))
+                        Text(SentWeather.condition(weather.code)).font(.headline)
+                        Text("High \(String(weather.high))° • Low \(String(weather.low))°").font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Image(systemName: SentWeather.symbol(weather.code, isDay: weather.isDay))
+                        .symbolRenderingMode(.multicolor).font(.system(size: 54))
+                }
+                .padding(.vertical, 6)
+            }
+            if !weather.days.isEmpty {
+                let lowest = weather.days.map(\.low).min() ?? 0, highest = weather.days.map(\.high).max() ?? 1
+                Section("Next Days") {
+                    ForEach(weather.days, id: \.time) { day in
+                        HStack(spacing: 12) {
+                            Text(Self.name(day.time)).frame(width: 64, alignment: .leading)
+                            Image(systemName: SentWeather.symbol(day.code, isDay: true))
+                                .symbolRenderingMode(.multicolor).frame(width: 28)
+                            Text("\(day.low)°").foregroundStyle(.secondary).monospacedDigit().frame(width: 34, alignment: .trailing)
+                            TemperatureBar(low: day.low, high: day.high, lowest: lowest, highest: highest)
+                            Text("\(day.high)°").monospacedDigit().frame(width: 34, alignment: .leading)
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle(weather.place.isEmpty ? String(localized: "Weather") : weather.place)
+    }
+
+    private static func name(_ time: Int) -> String {
+        let date = Date(timeIntervalSince1970: TimeInterval(time))
+        return Calendar.current.isDateInToday(date) ? String(localized: "Today") : date.formatted(.dateTime.weekday(.abbreviated))
+    }
+}
+
+/// Where a day's low and high fall between the coolest and warmest of the days shown.
+private struct TemperatureBar: View {
+    let low: Int, high: Int, lowest: Int, highest: Int
+
+    var body: some View {
+        GeometryReader { geometry in
+            let span = CGFloat(max(highest - lowest, 1))
+            let start = CGFloat(low - lowest) / span * geometry.size.width
+            let end = CGFloat(high - lowest) / span * geometry.size.width
+            ZStack(alignment: .leading) {
+                Capsule().fill(.quaternary)
+                Capsule()
+                    .fill(LinearGradient(colors: [Color(hex: 0x6CEACA), Color(hex: 0xF2B84B)], startPoint: .leading, endPoint: .trailing))
+                    .frame(width: max(end - start, 6))
+                    .offset(x: start)
+            }
+        }
+        .frame(height: 6)
     }
 }

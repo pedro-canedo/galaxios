@@ -29,6 +29,7 @@ final class WeatherService: NSObject, ObservableObject {
         message = Message.json("weather", [
             "place": "Goiânia", "temp": 27, "code": 2, "day": true, "hi": 31, "lo": 21,
             "hours": (1...6).map { [now + $0 * 3_600, 27 + ($0 % 3), $0 > 4 ? 61 : 2, 1] },
+            "days": (0...6).map { [now + $0 * 86_400, [2, 61, 0, 3, 80, 2, 0][$0], 29 + ($0 % 3), 19 + ($0 % 2)] },
         ])
     }
     #endif

@@ -34,6 +34,9 @@ enum Demo {
             .background(Color(.systemGroupedBackground))
             .navigationTitle("Today")
         })
+        case "forecast": AnyView(NavigationStack {
+            ForecastView(weather: SentWeather(Companion.shared.weather.message)!)
+        })
         case "pressure": AnyView(NavigationStack { PressureView(readings: Companion.shared.readings) })
         case "measuring": AnyView(MeasuringSheet(readings: Companion.shared.readings, kind: .heart))
         case "workouts": AnyView(WorkoutsView())
