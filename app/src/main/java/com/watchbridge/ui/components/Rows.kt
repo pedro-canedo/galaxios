@@ -152,7 +152,7 @@ private fun RowText(title: String, detail: String?, modifier: Modifier = Modifie
 @Composable
 fun SwitchRow(
     title: String, checked: Boolean, detail: String? = null, @DrawableRes icon: Int? = null,
-    onCheckedChange: (Boolean) -> Unit
+    symbol: ImageVector? = null, onCheckedChange: (Boolean) -> Unit
 ) {
     val state = stringResource(if (checked) R.string.ui_on else R.string.ui_off)
     Row(
@@ -163,6 +163,7 @@ fun SwitchRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (icon != null) Icon(painterResource(icon), null, Modifier.padding(end = 9.dp).size(20.dp), tint = Elo.Action)
+        if (symbol != null) Icon(symbol, null, Modifier.padding(end = 10.dp).size(22.dp), tint = Elo.Action)
         RowText(title, detail, Modifier.weight(1f).padding(end = 8.dp))
         YesNo(checked)
     }

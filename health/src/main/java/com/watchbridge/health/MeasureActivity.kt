@@ -14,6 +14,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -256,6 +257,28 @@ private fun Kind.how(): Int = when (this) {
  */
 private val Kind.startsAtOnce get() = this == Kind.HEART || this == Kind.SKIN || this.waitsForFingers
 
+/** Each measurement's own symbol, in the menu and over its screens. */
+private val Kind.symbol get() = when (this) {
+    Kind.HEART -> EloIcons.Heart
+    Kind.OXYGEN -> EloIcons.Drop
+    Kind.SKIN -> EloIcons.Thermometer
+    Kind.HRV -> EloIcons.Wave
+    Kind.BODY -> EloIcons.Body
+    Kind.ECG -> EloIcons.Ecg
+    Kind.BREATHE -> EloIcons.Wind
+    Kind.NIGHT -> EloIcons.Moon
+    Kind.SWEAT -> EloIcons.Drop
+    Kind.PRESSURE -> EloIcons.Gauge
+}
+
+/** The symbol in a soft lilac circle, over a measurement's title. */
+@Composable
+private fun KindBadge(kind: Kind, color: androidx.compose.ui.graphics.Color = Elo.Action) =
+    androidx.compose.foundation.layout.Box(
+        Modifier.size(34.dp).background(color.copy(alpha = 0.18f), androidx.compose.foundation.shape.CircleShape),
+        contentAlignment = Alignment.Center
+    ) { Icon(kind.symbol, null, Modifier.size(20.dp), tint = color) }
+
 private val Kind.waitsForFingers get() = this == Kind.ECG || this == Kind.BODY || this == Kind.PRESSURE
 
 /**
@@ -350,11 +373,11 @@ private fun Menu(last: Map<Kind, String>, onProfile: () -> Unit, onStart: (Kind)
             item {
                 val seconds = stringResource(R.string.unit_seconds, kind.seconds)
                 val detail = last[kind]?.let { "$seconds\n" + stringResource(R.string.measure_last, it) } ?: seconds
-                NavigationRow(stringResource(kind.title), EloIcons.Pulse, detail) { onStart(kind) }
+                NavigationRow(stringResource(kind.title), kind.symbol, detail) { onStart(kind) }
             }
         }
         item {
-            NavigationRow(stringResource(R.string.kind_breathe), EloIcons.Moon, stringResource(R.string.breathe_detail)) {
+            NavigationRow(stringResource(R.string.kind_breathe), EloIcons.Wind, stringResource(R.string.breathe_detail)) {
                 onStart(Kind.BREATHE)
             }
         }
@@ -369,7 +392,8 @@ private fun Menu(last: Map<Kind, String>, onProfile: () -> Unit, onStart: (Kind)
         item {
             SwitchRow(
                 stringResource(R.string.night_title), night.on,
-                stringResource(R.string.night_detail, clock(night.start), clock(night.end))
+                stringResource(R.string.night_detail, clock(night.start), clock(night.end)),
+                symbol = EloIcons.Moon
             ) { on ->
                 night = night.copy(on = on)
                 Night.set(context, night)
@@ -450,20 +474,25 @@ private fun Measure(
         if (!placing && kind.waitsForFingers && now is Measuring.Going && !wasPlaced) { tick(context); wasPlaced = true }
     }
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
-    if (placing) Placement(kind)
     Centered {
         when {
             placing -> {
+                KindBadge(kind, if (kind == Kind.ECG || kind == Kind.PRESSURE) Elo.Attention else Elo.Action)
                 Title(stringResource(kind.title))
-                Body((now as? Measuring.Going)?.hint?.takeIf { now.placed } ?: stringResource(kind.place()))
+                // Where the hands go stays in view; the watch's own advice goes under it. Body
+                // composition says "tighter" even with no finger near the keys, so for it the advice
+                // waits until the fingers are on them
+                Body(stringResource(kind.place()))
+                val advice = (now as? Measuring.Going)?.hint?.takeIf { kind != Kind.ECG && kind != Kind.PRESSURE }
                 if (kind.waitsForFingers) Text(
-                    stringResource(R.string.place_starts), style = MaterialTheme.typography.caption2,
-                    color = Elo.SecondaryLabel, textAlign = TextAlign.Center
+                    advice ?: stringResource(R.string.place_starts), style = MaterialTheme.typography.caption2,
+                    color = if (advice != null) Elo.Attention else Elo.SecondaryLabel, textAlign = TextAlign.Center
                 )
                 if (started) CapsuleButton(stringResource(R.string.action_cancel), onClick = onClose)
                 else CapsuleButton(stringResource(R.string.action_start), EloIcons.Play) { started = true }
             }
             now == null -> {
+                if (!started) KindBadge(kind)
                 Title(stringResource(kind.title))
                 if (started) Countdown(0f, kind.seconds)
                 Body(stringResource(kind.how()))
@@ -484,6 +513,8 @@ private fun Measure(
             }
         }
     }
+    // Over the screen, not under it: the screen's own background would hide it
+    if (placing) Placement(kind)
     }
 }
 

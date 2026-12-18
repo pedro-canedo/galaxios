@@ -45,6 +45,17 @@ object EloIcons {
     val Watch: ImageVector by lazy { line("Watch", "M5 9q0-4 4-4h6q4 0 4 4v6q0 4-4 4H9q-4 0-4-4ZM8 5l1-4h6l1 4M8 19l1 4h6l1-4M12 9v3l2 1") }
     val Close: ImageVector by lazy { line("Close", "M5 5l14 14M19 5 5 19") }
 
+    val Smartphone: ImageVector by lazy { line("Smartphone", "M8 2h8q2 0 2 2v16q0 2-2 2H8q-2 0-2-2V4q0-2 2-2ZM11 18.5h2") }
+
+    // The measurements, one symbol each
+    val Drop: ImageVector by lazy { line("Drop", "M12 2Q5 10 5 15a7 7 0 0 0 14 0Q19 10 12 2Z") }
+    val Thermometer: ImageVector by lazy { line("Thermometer", "M10 4a2 2 0 0 1 4 0v10.3a4 4 0 1 1-4 0ZM12 10v7") }
+    val Wave: ImageVector by lazy { line("Wave", "M2 12c2-5 3-5 5 0s3 5 5 0 3-5 5 0 3 5 5 0") }
+    val Body: ImageVector by lazy { line("Body", "M14 4a2 2 0 1 1-4 0 2 2 0 1 1 4 0M4 9h16M12 9v6M8 22l4-7 4 7") }
+    val Ecg: ImageVector by lazy { line("Ecg", "M12 21 3 12C-3 4 8 0 12 7 16 0 27 4 21 12ZM4.5 12H9l1.5-3 2 6 1.5-3h5") }
+    val Wind: ImageVector by lazy { line("Wind", "M3 8h10a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7") }
+    val Gauge: ImageVector by lazy { line("Gauge", "M3 18a9 9 0 1 1 18 0M12 18l4-6M6 18h.01M18 18h.01") }
+
     private fun line(name: String, path: String): ImageVector =
         ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).addPath(
             PathParser().parsePathString(path).toNodes(),

@@ -419,4 +419,6 @@
     <string name="hs_asked">Your iPhone asked for a measurement. Tap to start.</string>
     <string name="hs_breathe_asked">Your iPhone started a breathing session. Tap to start.</string>
     <string name="hs_pressure">Blood pressure, from your iPhone</string>
+    <string name="home_watch_battery">Watch %1$d%%</string>
+    <string name="home_iphone_short">iPhone</string>
 </resources>

@@ -22,6 +22,11 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.foundation.Canvas
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
@@ -228,6 +233,72 @@ fun FunctionsScreen(onNavigateTo: (String) -> Unit) {
     }
 }
 
+/** A battery drawn as full as it is, then its percentage: coral when low, mint while charging. */
+@Composable
+private fun BatteryLevel(level: Int, charging: Boolean) {
+    val color = when {
+        charging -> Elo.Confirm
+        level <= 20 -> Elo.Attention
+        else -> Elo.Label
+    }
+    Canvas(Modifier.padding(start = 5.dp).size(width = 19.dp, height = 10.dp)) {
+        val stroke = 1.4.dp.toPx()
+        val nub = 2.dp.toPx()
+        val body = androidx.compose.ui.geometry.Size(size.width - nub, size.height)
+        drawRoundRect(
+            color.copy(alpha = 0.7f), size = body, cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.5.dp.toPx()),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(stroke)
+        )
+        drawRoundRect(
+            color.copy(alpha = 0.7f), topLeft = androidx.compose.ui.geometry.Offset(body.width + 0.5.dp.toPx(), size.height * 0.3f),
+            size = androidx.compose.ui.geometry.Size(nub - 0.5.dp.toPx(), size.height * 0.4f),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(1.dp.toPx())
+        )
+        val inset = stroke + 1.dp.toPx()
+        val inner = (body.width - inset * 2) * (level.coerceIn(0, 100) / 100f)
+        if (inner > 0f) drawRoundRect(
+            color, topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
+            size = androidx.compose.ui.geometry.Size(inner.coerceAtLeast(1.5.dp.toPx()), size.height - inset * 2),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(1.dp.toPx())
+        )
+    }
+    Text(
+        "$level%", style = MaterialTheme.typography.caption1, color = if (charging) Elo.Confirm else Elo.Label,
+        modifier = Modifier.padding(start = 4.dp)
+    )
+}
+
+/** The watch's own battery, read again every minute and when it starts or stops charging. */
+@Composable
+private fun watchBattery(): PhoneBattery? {
+    val context = LocalContext.current
+    var now by remember { mutableStateOf(readWatchBattery(context)) }
+    DisposableEffect(Unit) {
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: Context, intent: android.content.Intent) { now = readWatchBattery(c) }
+        }
+        val filter = android.content.IntentFilter().apply {
+            addAction(android.content.Intent.ACTION_POWER_CONNECTED)
+            addAction(android.content.Intent.ACTION_POWER_DISCONNECTED)
+        }
+        context.registerReceiver(receiver, filter)
+        onDispose { runCatching { context.unregisterReceiver(receiver) } }
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(60_000)
+            now = readWatchBattery(context)
+        }
+    }
+    return now
+}
+
+private fun readWatchBattery(context: Context): PhoneBattery? {
+    val manager = context.getSystemService(android.os.BatteryManager::class.java) ?: return null
+    val level = manager.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY).takeIf { it in 0..100 } ?: return null
+    return PhoneBattery(level, manager.isCharging)
+}
+
 /**
  * The iPhone's state, read first: a mint check with its battery when all is well, a coral capsule
  * when it isn't, and a turning arrow while it connects.
@@ -239,17 +310,29 @@ private fun StatusLine(state: State, usingAndroid: Boolean, battery: PhoneBatter
         (state == State.ADVERTISING || state == State.CONNECTING || state == State.CONNECTED || state == State.RECONNECTING)
     Box(Modifier.fillMaxWidth().padding(bottom = 2.dp), contentAlignment = Alignment.Center) {
         when {
-            ok -> Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.semantics(mergeDescendants = true) { heading() }
-            ) {
-                Icon(EloIcons.Check, null, Modifier.size(14.dp), tint = Elo.Confirm)
-                Text(
-                    if (battery != null) stringResource(R.string.home_iphone_battery, battery.level)
-                    else stringResource(R.string.home_iphone_connected),
-                    style = MaterialTheme.typography.caption1, color = Elo.Confirm,
-                    modifier = Modifier.padding(start = 4.dp)
-                )
+            ok -> {
+                val watch = watchBattery()
+                val said = listOfNotNull(
+                    battery?.let { stringResource(R.string.home_iphone_battery, it.level) }
+                        ?: stringResource(R.string.home_iphone_connected),
+                    watch?.let { stringResource(R.string.home_watch_battery, it.level) }
+                ).joinToString(", ")
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.semantics(mergeDescendants = true) { heading(); contentDescription = said }
+                ) {
+                    // Both batteries side by side: the iPhone's, in mint as it's connected, then the watch's
+                    Icon(EloIcons.Smartphone, null, Modifier.size(14.dp), tint = Elo.Confirm)
+                    if (battery != null) BatteryLevel(battery.level, battery.isCharging)
+                    else Text(
+                        stringResource(R.string.home_iphone_short), style = MaterialTheme.typography.caption1,
+                        color = Elo.Confirm, modifier = Modifier.padding(start = 4.dp)
+                    )
+                    if (watch != null) {
+                        Icon(EloIcons.Watch, null, Modifier.padding(start = 12.dp).size(14.dp), tint = Elo.Label)
+                        BatteryLevel(watch.level, watch.isCharging)
+                    }
+                }
             }
             busy -> {
                 val turn by rememberInfiniteTransition(label = "connecting")
@@ -364,8 +447,9 @@ private fun InfoCard(icon: ImageVector, title: String, detail: String?, onClick:
 @Composable
 private fun MediaCard(media: AmsMediaManager.MediaState, onClick: () -> Unit) = InfoCard(
     EloIcons.Music,
-    media.title.ifEmpty { media.playerName.ifEmpty { stringResource(R.string.home_now_playing) } },
-    media.artist.ifEmpty { if (media.hasPlayer) media.playerName else stringResource(R.string.home_not_playing) },
+    // Nothing on: say so, and which app would play, instead of the app's name twice
+    media.title.ifEmpty { stringResource(R.string.home_not_playing) },
+    media.artist.ifEmpty { media.playerName.ifEmpty { null } },
     onClick
 )
 
@@ -393,20 +477,23 @@ private fun WeatherCard(weather: Weather?, now: Long, onClick: () -> Unit) {
         InfoCard(EloIcons.Sun, stringResource(R.string.home_weather), stringResource(R.string.home_turn_on_in_iphone), onClick)
         return
     }
+    // The high and low get their own line: next to the number they squeezed it until the degree
+    // sign fell off it
     Platter(onClick = onClick) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
-                Text(weather.place, style = MaterialTheme.typography.caption1, color = Elo.SecondaryLabel)
-                Text("${current.first}°", style = NumberStyle)
+                Text(weather.place, style = MaterialTheme.typography.caption1, color = Elo.SecondaryLabel, maxLines = 1)
+                Text("${current.first}°", style = NumberStyle, maxLines = 1, softWrap = false)
             }
-            Column(horizontalAlignment = Alignment.End) {
-                Image(painterResource(current.second.icon), current.second.title, Modifier.size(24.dp))
-                Text(
-                    stringResource(R.string.home_high_low, weather.high, weather.low),
-                    style = MaterialTheme.typography.caption3, color = Elo.SecondaryLabel
-                )
+            Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(bottom = 6.dp)) {
+                Image(painterResource(current.second.icon), current.second.title, Modifier.size(30.dp))
+                Text(current.second.title, style = MaterialTheme.typography.caption2, color = Elo.Label, maxLines = 1)
             }
         }
+        Text(
+            stringResource(R.string.home_high_low, weather.high, weather.low),
+            style = MaterialTheme.typography.caption3, color = Elo.SecondaryLabel
+        )
     }
 }
 

@@ -394,4 +394,6 @@
     <string name="hs_asked">O iPhone pediu uma medição. Toque para começar.</string>
     <string name="hs_breathe_asked">O iPhone começou uma respiração. Toque para começar.</string>
     <string name="hs_pressure">Pressão arterial, pedida pelo iPhone</string>
+    <string name="home_watch_battery">Relógio %1$d%%</string>
+    <string name="home_iphone_short">iPhone</string>
 </resources>

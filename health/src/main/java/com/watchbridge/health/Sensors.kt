@@ -403,6 +403,7 @@ class Sensors(private val context: Context) {
                 }
                 Kind.BODY -> {
                     val status = point.value(ValueKey.BiaSet.STATUS)
+                    if (status != bodyStatus) Log.i(TAG, "BODY status $status")
                     bodyStatus = status
                     val fat = point.value(ValueKey.BiaSet.BODY_FAT_RATIO)
                     if (status == 0 && fat != null && fat > 0f) finish(buildMap {
@@ -470,7 +471,9 @@ class Sensors(private val context: Context) {
                     kind == Kind.ECG -> trySend(Measuring.Going(ecg.progress, hint, placed = leadOn))
                     // Body composition starts when both fingers are on the keys, and counts from then
                     kind == Kind.BODY -> {
-                        val placed = bodyStatus.let { it != null && it !in 7..9 }
+                        // Every state that comes with advice means the fingers aren't right yet: the
+                        // watch says "tighter" even with no finger near the keys
+                        val placed = bodyStatus.let { it != null && it !in BODY_ADVICE }
                         if (placed && placedAt == 0L) placedAt = System.currentTimeMillis()
                         val since = if (placedAt > 0) System.currentTimeMillis() - placedAt else 0L
                         when {
@@ -519,6 +522,9 @@ class Sensors(private val context: Context) {
         private const val TAG = "GalaxiosHealth"
 
         const val TAG_PUBLIC = TAG
+
+        /** Body composition's states that come with advice, below: none of them is a good contact. */
+        private val BODY_ADVICE = setOf(4, 7, 8, 9, 10, 11, 13, 14, 15, 17, 18)
 
         fun <T> DataPoint.value(key: ValueKey<T>): T? = runCatching { getValue(key) }.getOrNull()
 
