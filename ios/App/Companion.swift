@@ -76,6 +76,7 @@ final class Companion: ObservableObject {
             library = WorkoutLibrary(folder: nil, workouts: Demo.workouts)
             watchDoNotDisturb = false
             canSetDoNotDisturb = true
+            nextWatchAlarm = Calendar.current.date(bySettingHour: 6, minute: 30, second: 0, of: .now.addingTimeInterval(86_400))
             return
         }
         #endif

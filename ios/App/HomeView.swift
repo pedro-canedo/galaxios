@@ -4,15 +4,20 @@ import UniformTypeIdentifiers
 
 struct HomeView: View {
     @EnvironmentObject private var link: WatchLink
+    @EnvironmentObject private var companion: Companion
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    WatchCard()
+                    WatchHero()
                     if link.link == .bluetoothOff || link.link == .notAllowed || link.watch == nil {
                         ConnectCard()
                     }
+                    QuickActions()
+                    Text("On Your Watch").font(.title3.bold()).padding(.top, 6)
+                    OnWatchCard(readings: companion.readings, library: companion.library)
+                    LatestReadingsStrip(readings: companion.readings)
                     HStack(alignment: .firstTextBaseline) {
                         Text("Your Health").font(.title3.bold())
                         Spacer()

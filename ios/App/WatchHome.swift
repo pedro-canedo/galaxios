@@ -1,0 +1,330 @@
+import SwiftUI
+import UIKit
+
+/// The top of Home: the watch itself, drawn, with its time, battery and steps, and the iPhone's
+/// battery beside it. Opens the watch's details.
+struct WatchHero: View {
+    @EnvironmentObject private var link: WatchLink
+    @EnvironmentObject private var companion: Companion
+
+    var body: some View {
+        NavigationLink { WatchDetailsView() } label: {
+            VStack(spacing: 16) {
+                WatchFace(
+                    battery: link.watch?.battery,
+                    isCharging: link.watch?.isCharging ?? false,
+                    steps: link.archive.today(.steps),
+                    goal: companion.stepGoal,
+                    isConnected: link.link == .connected
+                )
+                .frame(width: 212, height: 212)
+                VStack(spacing: 8) {
+                    Text(link.watch?.name ?? "Galaxy Watch").font(.headline)
+                    HStack(spacing: 6) {
+                        Circle().fill(link.link == .connected ? Color(hex: 0x6CEACA) : .secondary).frame(width: 7, height: 7)
+                        Text(caption).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    Batteries()
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 22)
+            .background(
+                LinearGradient(colors: [Color(hex: 0x2A1F55), Color(hex: 0x15102B)], startPoint: .top, endPoint: .bottom),
+                in: RoundedRectangle(cornerRadius: 28, style: .continuous)
+            )
+            .foregroundStyle(.white)
+            .environment(\.colorScheme, .dark)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var caption: String {
+        guard let watch = link.watch else { return link.link.text }
+        guard link.link == .connected else {
+            return String(localized: "Last seen \(watch.updatedAt.formatted(.relative(presentation: .named)))")
+        }
+        if link.isSyncing { return String(localized: "Updating…") }
+        if watch.isOnWrist == false { return String(localized: "Not being worn") }
+        return String(localized: "Synced • \(watch.updatedAt.formatted(date: .omitted, time: .shortened))")
+    }
+}
+
+/// The watch's battery and the iPhone's, side by side, each with its own glyph.
+private struct Batteries: View {
+    @EnvironmentObject private var link: WatchLink
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 60)) { _ in
+            HStack(spacing: 18) {
+                level(symbol: "applewatch", battery: link.watch?.battery, isCharging: link.watch?.isCharging ?? false)
+                if let phone = phoneBattery {
+                    level(symbol: "iphone", battery: phone, isCharging: UIDevice.current.batteryState == .charging || UIDevice.current.batteryState == .full)
+                }
+            }
+        }
+        .font(.subheadline.weight(.medium))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 7)
+        .background(.white.opacity(0.08), in: Capsule())
+    }
+
+    private var phoneBattery: Int? {
+        let level = UIDevice.current.batteryLevel
+        return level < 0 ? nil : Int((level * 100).rounded())
+    }
+
+    private func level(symbol: String, battery: Int?, isCharging: Bool) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: symbol).foregroundStyle(.secondary)
+            Image(systemName: Self.battery(battery, isCharging: isCharging))
+                .foregroundStyle(battery.map { $0 <= 20 && !isCharging } == true ? Color(hex: 0xFF918D) : .white)
+            Text(battery.map { "\($0)%" } ?? "--").monospacedDigit()
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    static func battery(_ level: Int?, isCharging: Bool) -> String {
+        if isCharging { return "battery.100percent.bolt" }
+        guard let level else { return "battery.0percent" }
+        switch level {
+        case 88...: return "battery.100percent"
+        case 63..<88: return "battery.75percent"
+        case 38..<63: return "battery.50percent"
+        case 13..<38: return "battery.25percent"
+        default: return "battery.0percent"
+        }
+    }
+}
+
+/// A round Galaxy Watch face: the case and its two keys, a battery ring, a steps ring, the time.
+struct WatchFace: View {
+    let battery: Int?
+    let isCharging: Bool
+    let steps: Double?
+    let goal: Int
+    let isConnected: Bool
+
+    var body: some View {
+        GeometryReader { geometry in
+            let side = min(geometry.size.width, geometry.size.height)
+            ZStack {
+                // The keys, on the right, where the fingers go for ECG and body composition
+                ForEach([-28.0, 28.0], id: \.self) { angle in
+                    Capsule()
+                        .fill(LinearGradient(colors: [Color(white: 0.62), Color(white: 0.32)], startPoint: .top, endPoint: .bottom))
+                        .frame(width: side * 0.07, height: side * 0.12)
+                        .offset(x: side * 0.49)
+                        .rotationEffect(.degrees(angle))
+                }
+                Circle()
+                    .fill(LinearGradient(colors: [Color(white: 0.5), Color(white: 0.16)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                Circle().fill(.black).padding(side * 0.04)
+                ring(battery.map { Double($0) / 100 } ?? 0, color: batteryColor, width: side * 0.035)
+                    .padding(side * 0.085)
+                ring(min((steps ?? 0) / Double(max(goal, 1)), 1), color: Color(hex: 0xBAAAFF), width: side * 0.035)
+                    .padding(side * 0.135)
+                TimelineView(.everyMinute) { context in
+                    VStack(spacing: side * 0.012) {
+                        Text(context.date.formatted(.dateTime.weekday(.abbreviated).day()).uppercased())
+                            .font(.system(size: side * 0.065, weight: .semibold))
+                            .foregroundStyle(Color(hex: 0xBAAAFF))
+                        Text(context.date.formatted(date: .omitted, time: .shortened))
+                            .font(.system(size: side * 0.2, weight: .semibold, design: .rounded))
+                            .monospacedDigit()
+                            .minimumScaleFactor(0.5)
+                            .lineLimit(1)
+                        HStack(spacing: side * 0.02) {
+                            Image(systemName: "figure.walk")
+                            Text(steps.map { Int($0).formatted() } ?? "--").monospacedDigit()
+                        }
+                        .font(.system(size: side * 0.062, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.75))
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, side * 0.2)
+                }
+                if !isConnected {
+                    Circle().fill(.black.opacity(0.45)).padding(side * 0.04)
+                }
+            }
+            .frame(width: side, height: side)
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .accessibilityHidden(true)
+    }
+
+    private var batteryColor: Color {
+        guard let battery else { return .gray }
+        return battery <= 20 && !isCharging ? Color(hex: 0xFF918D) : Color(hex: 0x6CEACA)
+    }
+
+    private func ring(_ progress: Double, color: Color, width: CGFloat) -> some View {
+        ZStack {
+            Circle().stroke(color.opacity(0.18), lineWidth: width)
+            Circle()
+                .trim(from: 0, to: progress)
+                .stroke(color, style: StrokeStyle(lineWidth: width, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+        }
+    }
+}
+
+/// What the watch does most from here, one tap each.
+struct QuickActions: View {
+    @EnvironmentObject private var link: WatchLink
+    @EnvironmentObject private var companion: Companion
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 0) {
+            Button { companion.findWatch(!companion.isWatchRinging) } label: {
+                bubble("Find", symbol: "applewatch.radiowaves.left.and.right", isOn: companion.isWatchRinging)
+            }
+            .disabled(!link.canTalk)
+            Button { companion.setDoNotDisturb(!(companion.watchDoNotDisturb ?? false)) } label: {
+                bubble("Silence", symbol: "moon.fill", isOn: companion.watchDoNotDisturb == true)
+            }
+            .disabled(!link.canTalk || !companion.canSetDoNotDisturb)
+            Button { companion.showsCamera = true } label: {
+                bubble("Camera", symbol: "camera.fill", isOn: false)
+            }
+            .disabled(!link.canTalk)
+            NavigationLink { MeasureView(readings: companion.readings) } label: {
+                bubble("Measure", symbol: "waveform.path.ecg", isOn: false)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func bubble(_ title: LocalizedStringKey, symbol: String, isOn: Bool) -> some View {
+        VStack(spacing: 7) {
+            Image(systemName: symbol)
+                .font(.system(size: 21, weight: .medium))
+                .symbolEffect(.pulse, isActive: isOn && symbol.hasPrefix("applewatch"))
+                .frame(width: 58, height: 58)
+                .foregroundStyle(isOn ? .white : Elo.tint)
+                .background(isOn ? AnyShapeStyle(Elo.action) : AnyShapeStyle(Color(.secondarySystemGroupedBackground)), in: Circle())
+            Text(title).font(.caption).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
+    }
+}
+
+/// What's next and what's latest, from the watch: the alarm, a measurement, a workout, the
+/// blood pressure calibration.
+struct OnWatchCard: View {
+    @EnvironmentObject private var companion: Companion
+    @ObservedObject var readings: WatchReadings
+    @ObservedObject var library: WorkoutLibrary
+    @ObservedObject private var pressure = PressureLog.shared
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if let alarm = companion.nextWatchAlarm, alarm > .now {
+                NavigationLink { WatchAlarmsView() } label: {
+                    row(symbol: "alarm.fill", color: Color(hex: 0xF2B84B), title: String(localized: "Next Alarm"), value: Self.when(alarm), detail: nil)
+                }
+                Divider().padding(.leading, 52)
+            }
+            if let reading = readings.history.first(where: { $0.kind != .pressure }) {
+                NavigationLink { ReadingHistoryView(kind: reading.kind, readings: readings) } label: {
+                    row(symbol: reading.kind.symbol, color: reading.kind.color, title: reading.kind.title,
+                        value: reading.headline, detail: reading.date.formatted(.relative(presentation: .named)))
+                }
+                Divider().padding(.leading, 52)
+            }
+            if let workout = library.workouts.first {
+                NavigationLink { WorkoutView(workout: workout, library: library) } label: {
+                    row(symbol: workout.sport.symbol, color: Elo.confirm, title: workout.sport.title,
+                        value: Self.distance(workout), detail: workout.startDate.formatted(.relative(presentation: .named)))
+                }
+                Divider().padding(.leading, 52)
+            }
+            NavigationLink { PressureView(readings: readings) } label: {
+                row(symbol: "heart.text.square.fill", color: Elo.attention, title: String(localized: "Blood Pressure"),
+                    value: pressure.isEnough ? String(localized: "Calibrated") : "\(min(pressure.counted.count, PressureLog.needed))/\(PressureLog.needed)",
+                    detail: pressureDetail)
+            }
+        }
+        .buttonStyle(.plain)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+
+    private var pressureDetail: String {
+        if pressure.isEnough { return String(localized: "Calibration complete") }
+        guard let next = pressure.nextCounts, next > .now else { return String(localized: "Calibrate now with your cuff") }
+        return String(localized: "Next counts from \(next.formatted(date: .omitted, time: .shortened))")
+    }
+
+    private func row(symbol: String, color: Color, title: String, value: String, detail: String?) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 30, height: 30)
+                .background(color, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.subheadline).foregroundStyle(.secondary)
+                Text(value).font(.body.weight(.semibold)).monospacedDigit()
+            }
+            Spacer(minLength: 8)
+            if let detail { Text(detail).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.trailing) }
+            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
+        .contentShape(Rectangle())
+    }
+
+    static func when(_ date: Date) -> String {
+        let time = date.formatted(date: .omitted, time: .shortened)
+        if Calendar.current.isDateInToday(date) { return String(localized: "Today, \(time)") }
+        if Calendar.current.isDateInTomorrow(date) { return String(localized: "Tomorrow, \(time)") }
+        return date.formatted(.dateTime.weekday(.abbreviated).hour().minute())
+    }
+
+    static func distance(_ workout: Workout) -> String {
+        guard workout.distance >= 50 else {
+            return Duration.seconds(workout.active).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
+        }
+        return Measurement(value: workout.distance / 1000, unit: UnitLength.kilometers)
+            .formatted(.measurement(width: .abbreviated, usage: .road, numberFormatStyle: .number.precision(.fractionLength(2))))
+    }
+}
+
+/// The latest of each measurement, side by side, to scroll through.
+struct LatestReadingsStrip: View {
+    @ObservedObject var readings: WatchReadings
+
+    private static let kinds: [WatchReading.Kind] = [.heart, .oxygen, .hrv, .ecg, .body, .skin, .night]
+
+    var body: some View {
+        let latest = readings.latest
+        let shown = Self.kinds.compactMap { latest[$0] }
+        if !shown.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(shown) { reading in
+                        NavigationLink { ReadingHistoryView(kind: reading.kind, readings: readings) } label: {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Image(systemName: reading.kind.symbol)
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .foregroundStyle(reading.kind.color)
+                                Text(reading.kind.title).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                                Text(reading.headline).font(.headline).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                                Text(reading.date.formatted(.relative(presentation: .named)))
+                                    .font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
+                            }
+                            .frame(width: 128, alignment: .leading)
+                            .padding(12)
+                            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .scrollClipDisabled()
+        }
+    }
+}

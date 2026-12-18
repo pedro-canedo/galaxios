@@ -214,6 +214,23 @@ final class WatchReadings: ObservableObject {
     private static let kept = 600
 
     init() {
+        #if DEBUG
+        if Demo.isOn {
+            let now = Date.now.timeIntervalSince1970
+            let demo: [[String: Any]] = [
+                ["kind": "heart", "at": now - 1_800, "hr": 68],
+                ["kind": "oxygen", "at": now - 7_200, "spo2": 97, "hr": 66],
+                ["kind": "hrv", "at": now - 10_800, "rmssd": 42, "sdnn": 51, "hr": 64],
+                ["kind": "ecg", "at": now - 86_400, "hr": 67],
+                ["kind": "body", "at": now - 90_000, "fat": 24.6, "muscle": 34.1, "weight": 78],
+                ["kind": "skin", "at": now - 100_000, "temp": 34.2],
+            ]
+            history = demo.enumerated().compactMap { index, json in
+                WatchReading(json.merging(["id": "demo\(index)"]) { $1 })
+            }
+            return
+        }
+        #endif
         if let data = UserDefaults.standard.data(forKey: Self.key),
            let saved = try? JSONDecoder().decode([WatchReading].self, from: data) {
             history = saved.sorted { $0.date > $1.date }
