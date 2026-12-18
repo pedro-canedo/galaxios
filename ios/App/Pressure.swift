@@ -184,6 +184,7 @@ struct PressureView: View {
                     if let next = log.nextCounts {
                         Text("The next one counts from \(next.formatted(date: .omitted, time: .shortened)).")
                             .foregroundStyle(Elo.attention)
+                        Text("Elo will remind you then, on the iPhone and the watch.")
                     }
                 }
             }
