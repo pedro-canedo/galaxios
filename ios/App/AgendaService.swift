@@ -77,7 +77,7 @@ final class AgendaService: ObservableObject {
     /// when it's due. Returns what to show on the watch.
     func add(spoken text: String) -> String {
         guard EKEventStore.authorizationStatus(for: .reminder) == .fullAccess else {
-            return "Galaxios may not add reminders. On the iPhone, turn on Calendar and Reminders in Galaxios."
+            return "Elo may not add reminders. On the iPhone, turn on Calendar and Reminders in Elo."
         }
         let (title, due) = Self.reminder(from: text)
         guard !title.isEmpty else { return "That had nothing to remind you of." }

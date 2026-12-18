@@ -25,10 +25,10 @@ struct MeasureView: View {
                 Section { NavigationLink { ReadingHistoryView(kind: .sweat, readings: readings) } label: { summary(.sweat) } }
             }
             Section {} footer: {
-                Text("Measured with Samsung's sensors by Galaxios Health on the watch, and saved to Health, except skin temperature and sweat loss, which Health has no place for, and ECGs, which it takes only from Apple Watch: those are PDFs in Files › Galaxios › ECG. Stress is Galaxios's own estimate from heart rate variability. For fitness, not for medical use.")
+                Text("Measured with Samsung's sensors by Elo Health on the watch, and saved to Health, except skin temperature and sweat loss, which Health has no place for, and ECGs, which it takes only from Apple Watch: those are PDFs in Files › Elo › ECG. Stress is Elo's own estimate from heart rate variability. For fitness, not for medical use.")
             }
         }
-        .navigationTitle("Measure")
+        .navigationTitle("Measurements")
     }
 
     private func row(_ kind: WatchReading.Kind) -> some View {
@@ -39,7 +39,7 @@ struct MeasureView: View {
             } else if kind == .breathe {
                 Menu("Start") {
                     ForEach([1, 3, 5], id: \.self) { minutes in
-                        Button("\(minutes) Minute\(minutes == 1 ? "" : "s")") { companion.measure(.breathe, minutes: minutes) }
+                        Button("^[\(minutes) minute](inflect: true)") { companion.measure(.breathe, minutes: minutes) }
                     }
                 }
                 .buttonStyle(.bordered)
@@ -90,7 +90,7 @@ private struct NightSection: View {
                 }
             } else {
                 Label(
-                    companion.hasHealthApp ? "Waiting for the watch…" : "Needs a newer Galaxios Health on the watch",
+                    companion.hasHealthApp ? "Waiting for the watch…" : "Needs a newer Elo Health on the watch",
                     systemImage: WatchReading.Kind.night.symbol
                 )
                 .foregroundStyle(.secondary)
@@ -109,7 +109,7 @@ private struct NightSection: View {
         } header: {
             Text("While You Sleep")
         } footer: {
-            Text("The watch measures your heart rate variability whenever you lie still, and your wrist temperature, between bedtime and wake-up. HRV goes to Health; the temperature stays in Galaxios. It uses about a tenth of the battery a night.")
+            Text("The watch measures your heart rate variability whenever you lie still, and your wrist temperature, between bedtime and wake-up. HRV goes to Health; the temperature stays in Elo. It uses about a tenth of the battery a night.")
         }
         .disabled(!link.canTalk)
     }

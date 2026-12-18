@@ -214,7 +214,7 @@ struct VerseWidget: Widget {
                 .containerBackground(for: .widget) { VerseBackground(colors: entry.configuration.colors) }
         }
         .configurationDisplayName("Verse of the Day")
-        .description("A verse from the Quran each day, in calligraphy, Arabic and English, or English. Turn it on in Galaxios first.")
+        .description("A verse from the Quran each day, in calligraphy, Arabic and English, or English. Turn it on in Elo first.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryInline])
     }
 }
@@ -288,7 +288,7 @@ struct PrayerWidgetView: View {
         } else if !entry.settings.prayersOn {
             TurnOnView(feature: "Prayer Times", symbol: "moon.stars.fill")
         } else {
-            Text("Open Galaxios to find where you are.").font(.footnote).multilineTextAlignment(.center)
+            Text("Open Elo to find where you are.").font(.footnote).multilineTextAlignment(.center)
         }
     }
 
@@ -421,7 +421,7 @@ struct PrayerWidget: Widget {
                 }
         }
         .configurationDisplayName("Prayer Times")
-        .description("The next prayer and today's times, worked out on your iPhone. Turn it on in Galaxios first.")
+        .description("The next prayer and today's times, worked out on your iPhone. Turn it on in Elo first.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }
@@ -433,17 +433,17 @@ private struct TurnOnView: View {
 
     var body: some View {
         switch family {
-        case .accessoryInline: Label("Turn on in Galaxios", systemImage: symbol)
+        case .accessoryInline: Label("Turn on in Elo", systemImage: symbol)
         case .accessoryCircular: Image(systemName: symbol).font(.title2)
         case .accessoryRectangular:
             VStack(alignment: .leading) {
                 Label(feature, systemImage: symbol).font(.headline)
-                Text("Turn it on in Galaxios").font(.caption)
+                Text("Turn it on in Elo").font(.caption)
             }
         default:
             VStack(spacing: 6) {
                 Image(systemName: symbol).font(.title2)
-                Text("Turn on \(feature) in Galaxios, under Watch > Islamic.")
+                Text("Turn on \(feature) in Elo, under Watch > Islamic.")
                     .font(.footnote).multilineTextAlignment(.center)
             }
             .padding()

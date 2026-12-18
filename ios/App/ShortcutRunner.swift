@@ -32,7 +32,7 @@ final class ShortcutRunner: NSObject, ObservableObject {
 
     /// Runs it now, or asks with a notification; returns what to tell the watch.
     func run(_ name: String) -> String {
-        guard names.contains(name) else { return "“\(name)” isn't in Galaxios's list anymore." }
+        guard names.contains(name) else { return "“\(name)” isn't in Elo's list anymore." }
         if UIApplication.shared.applicationState == .active {
             open(name)
             return "Running “\(name)” on the iPhone."

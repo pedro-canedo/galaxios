@@ -88,7 +88,7 @@ final class HealthExporter: ObservableObject {
         )
         let allowed = Set(Self.types.filter { store.authorizationStatus(for: $0.value) == .sharingAuthorized }.keys)
         guard !allowed.isEmpty else {
-            state = .failed("Allow Galaxios in Health › your picture › Apps.")
+            state = .failed("Allow Elo in Health › your picture › Apps.")
             return
         }
         // "store/id", so a reinstalled watch app starts from the beginning

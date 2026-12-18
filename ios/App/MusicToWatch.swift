@@ -217,7 +217,7 @@ struct MusicToWatchView: View {
                     Button("Stop", role: .destructive) { music.stop() }
                 }
             } footer: {
-                Text("Songs go over Wi-Fi: keep your iPhone and watch on the same Wi-Fi, and Galaxios open until they're done. They play in the watch's Music app. Songs from Apple Music are protected and can't be sent; files in the Files app can.")
+                Text("Songs go over Wi-Fi: keep your iPhone and watch on the same Wi-Fi, and Elo open until they're done. They play in the watch's Music app. Songs from Apple Music are protected and can't be sent; files in the Files app can.")
             }
         }
         .navigationTitle("Music to Watch")

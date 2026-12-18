@@ -246,7 +246,7 @@ final class Companion: ObservableObject {
         case "measuring":
             if json["ok"] as? Bool != true {
                 readings.asked = nil
-                readings.problem = "Galaxios Health isn't on the watch. SETUP.md says how to add it."
+                readings.problem = "Elo Health isn't on the watch. SETUP.md says how to add it."
             }
         case "run":
             if let name = json["name"] as? String {

@@ -203,7 +203,7 @@ struct WatchDetailsView: View {
             Section {
                 row("Model", link.details?.model)
                 row("Android Version", link.details?.android)
-                row("Galaxios Version", link.details?.app)
+                row("Elo Version", link.details?.app)
                 row("Storage Available", storage)
                 row("Last Restart", link.details?.uptimeS.map {
                     Date.now.addingTimeInterval(-Double($0)).formatted(.relative(presentation: .named))

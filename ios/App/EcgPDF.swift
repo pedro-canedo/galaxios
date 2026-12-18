@@ -72,7 +72,7 @@ enum EcgPDF {
             path.stroke()
             "\(strip * 10)–\((strip + 1) * 10) s".draw(at: CGPoint(x: box.minX, y: box.maxY + 2), withAttributes: body)
         }
-        let note = "Recorded by the Galaxy Watch's sensor with Galaxios Health, for your own information. It is not a medical "
+        let note = "Recorded by the Galaxy Watch's sensor with Elo Health, for your own information. It is not a medical "
             + "device and cannot detect a heart attack. If you feel unwell, call emergency services."
         note.draw(in: CGRect(x: margin, y: page.height - margin - 14, width: page.width - 2 * margin, height: 30), withAttributes: body)
     }

@@ -67,7 +67,7 @@ enum WatchMeasurement: String, AppEnum {
 
 struct MeasureOnWatchIntent: AppIntent {
     static let title: LocalizedStringResource = "Measure on Watch"
-    static let description = IntentDescription("Starts a measurement on your Galaxy Watch with Galaxios Health. The reading comes to Galaxios and Health.")
+    static let description = IntentDescription("Starts a measurement on your Galaxy Watch with Elo Health. The reading comes to Elo and Health.")
     static var parameterSummary: some ParameterSummary { Summary("Measure \(\.$kind) on the watch") }
 
     @Parameter(title: "Measurement", default: .heart) var kind: WatchMeasurement

@@ -6,7 +6,9 @@ struct RootView: View {
     var body: some View {
         TabView {
             HomeView()
-                .tabItem { Label("Summary", systemImage: "heart.text.square.fill") }
+                .tabItem { Label("Home", systemImage: "house") }
+            NavigationStack { MeasureView(readings: companion.readings) }
+                .tabItem { Label("Measurements", systemImage: "waveform.path.ecg") }
             WorkoutsView()
                 .tabItem { Label("Workouts", systemImage: "figure.run") }
             ControlsView()
@@ -29,7 +31,7 @@ private struct FindingBanner: View {
                 Image(systemName: "iphone.radiowaves.left.and.right").font(.title2)
                 Text("Found Your iPhone?").font(.headline)
                 Spacer()
-                Button("Stop") { finder.stop() }.buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
+                Button("Stop") { finder.stop() }.buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(Elo.action)
             }
             .padding(14)
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
@@ -63,12 +65,6 @@ struct ControlsView: View {
                     .disabled(!companion.canSetDoNotDisturb)
                     Button { companion.showsCamera = true } label: {
                         IconLabel("Camera for Watch", symbol: "camera.fill", color: .gray)
-                    }
-                    // Only with Galaxios Health on the watch, which isn't in the public release
-                    if companion.hasHealthApp || !companion.readings.history.isEmpty {
-                        NavigationLink { MeasureView(readings: companion.readings) } label: {
-                            IconLabel("Measure on Watch", symbol: "heart.text.square.fill", color: .pink)
-                        }
                     }
                     NavigationLink { WatchDisplayView() } label: {
                         IconLabel("Display & Sound", symbol: "sun.max.fill", color: .blue)
@@ -144,7 +140,7 @@ struct ControlsView: View {
                 } footer: {
                     Text(alertsAllowed
                         ? "When the watch's battery is low or full, and when you reach your goal."
-                        : "Notifications are off for Galaxios. Find iPhone and the camera need them too.")
+                        : "Notifications are off for Elo. Find iPhone and the camera need them too.")
                 }
 
                 Section {
@@ -177,9 +173,9 @@ struct ControlsView: View {
 
     private var controlsNote: String {
         if link.link != .connected { return "Your watch isn't connected right now." }
-        if !link.canTalk { return "Update Galaxios on your watch to use these." }
+        if !link.canTalk { return "Update Elo on your watch to use these." }
         if !companion.canSetDoNotDisturb {
-            return "For Do Not Disturb, run install-watch.ps1 again, or allow Galaxios under Do Not Disturb access on the watch."
+            return "For Do Not Disturb, run install-watch.ps1 again, or allow Elo under Do Not Disturb access on the watch."
         }
         return "To silence the watch with your iPhone, add the Galaxy Watch filter to a Focus in Settings."
     }
@@ -195,13 +191,14 @@ struct IconLabel: View {
 
     var body: some View {
         Label {
-            Text(title).foregroundStyle(Color.primary)
+            // Titles come in English and are looked up in the user's language
+            Text(LocalizedStringKey(title)).foregroundStyle(Color.primary)
         } icon: {
-            Image(systemName: symbol)
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(.white)
+            // Elo draws line symbols in its tint, without a colored badge
+            Image(systemName: symbol.replacingOccurrences(of: ".fill", with: ""))
+                .font(.system(size: 17, weight: .regular))
+                .foregroundStyle(Elo.tint)
                 .frame(width: 29, height: 29)
-                .background(color.gradient, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
         }
     }
 }
@@ -219,7 +216,7 @@ private struct WeatherRow: View {
 
     private var note: String? {
         switch weather.problem {
-        case .notAllowed: "Allow location for Galaxios in Settings."
+        case .notAllowed: "Allow location for Elo in Settings."
         case .noLocation: "Your location isn't known yet."
         case .noConnection: "The forecast couldn't be loaded."
         case nil: nil
@@ -235,7 +232,7 @@ private struct AgendaRow: View {
         Toggle(isOn: Binding(get: { agenda.isOn }, set: { on in Task { await companion.setAgenda(on) } })) {
             IconLabel("Calendar and Reminders", symbol: "calendar", color: .red)
             if agenda.isDenied {
-                Text("Allow calendars for Galaxios in Settings.").font(.footnote).foregroundStyle(.secondary)
+                Text("Allow calendars for Elo in Settings.").font(.footnote).foregroundStyle(.secondary)
             }
         }
     }
@@ -253,7 +250,7 @@ private struct FaithSection: View {
             Toggle(isOn: Binding(get: { faith.settings.prayersOn }, set: { faith.setPrayers($0) })) {
                 IconLabel("Prayer Times", symbol: "moon.stars.fill", color: .indigo)
                 if faith.locationDenied {
-                    Text("Allow location for Galaxios in Settings.").font(.footnote).foregroundStyle(.secondary)
+                    Text("Allow location for Elo in Settings.").font(.footnote).foregroundStyle(.secondary)
                 }
             }
             if faith.settings.prayersOn {
@@ -304,7 +301,7 @@ private struct ShortcutsEditor: View {
                     Button("Add", action: add).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             } footer: {
-                Text("Type each name exactly as it is in the Shortcuts app. A shortcut runs straight away while Galaxios is open; otherwise the iPhone shows a notification, and tapping it runs the shortcut.")
+                Text("Type each name exactly as it is in the Shortcuts app. A shortcut runs straight away while Elo is open; otherwise the iPhone shows a notification, and tapping it runs the shortcut.")
             }
         }
         .navigationTitle("Shortcuts on Watch")

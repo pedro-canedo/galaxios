@@ -15,7 +15,7 @@ struct GalaxiosApp: App {
 
     var body: some Scene {
         WindowGroup {
-            content.environmentObject(link).environmentObject(companion)
+            content.environmentObject(link).environmentObject(companion).tint(Elo.tint)
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { companion.becameActive() }

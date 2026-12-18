@@ -133,9 +133,9 @@ private struct ConnectCard: View {
 
     private var message: String {
         switch link.link {
-        case .bluetoothOff: "Galaxios uses Bluetooth to reach your watch."
-        case .notAllowed: "Galaxios needs Bluetooth to read your watch's battery and health data."
-        default: "Open Galaxios on your watch and pair it with this iPhone. It then shows up here by itself."
+        case .bluetoothOff: "Elo uses Bluetooth to reach your watch."
+        case .notAllowed: "Elo needs Bluetooth to read your watch's battery and health data."
+        default: "Open Elo on your watch and pair it with this iPhone. It then shows up here by itself."
         }
     }
 }
@@ -300,7 +300,7 @@ private struct HealthCard: View {
         switch health.state {
         case .off: "Save your watch's data to Health"
         case .on: "Saving steps, heart rate and sleep"
-        case .unavailable: "This install of Galaxios can't use Health. Your data stays in this app."
+        case .unavailable: "This install of Elo can't use Health. Your data stays in this app."
         case .failed(let reason): reason
         }
     }

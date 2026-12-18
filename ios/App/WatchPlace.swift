@@ -68,7 +68,7 @@ final class WatchPlace: NSObject, ObservableObject {
         if alerts {
             Alerts.show(
                 Alerts.leftBehind, title: "Watch Left Behind",
-                text: "Your watch has been out of reach for two minutes. Open Galaxios to see where you left it.",
+                text: "Your watch has been out of reach for two minutes. Open Elo to see where you left it.",
                 after: Double(Self.leftAfter.components.seconds)
             )
         }

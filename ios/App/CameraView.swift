@@ -206,7 +206,7 @@ struct RemoteCameraView: View {
                 ContentUnavailableView {
                     Label("Camera Not Allowed", systemImage: "camera.fill")
                 } description: {
-                    Text("Allow the camera for Galaxios in Settings.")
+                    Text("Allow the camera for Elo in Settings.")
                 } actions: {
                     Link("Open Settings", destination: URL(string: UIApplication.openSettingsURLString)!)
                 }
@@ -298,7 +298,7 @@ final class VideoRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDelegat
     private var hasStarted = false
 
     func start() {
-        url = FileManager.default.temporaryDirectory.appending(path: "Galaxios \(UUID().uuidString).mov")
+        url = FileManager.default.temporaryDirectory.appending(path: "Elo \(UUID().uuidString).mov")
         writer = nil
         hasStarted = false
         isRecording = true

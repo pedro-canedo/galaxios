@@ -21,6 +21,7 @@ enum Demo {
         case "steps": AnyView(NavigationStack { MetricView(metric: .steps) })
         case "heart": AnyView(NavigationStack { MetricView(metric: .heartRate) })
         case "details": AnyView(NavigationStack { WatchDetailsView() })
+        case "measure": AnyView(NavigationStack { MeasureView(readings: Companion.shared.readings) })
         case "workouts": AnyView(WorkoutsView())
         case "workout": AnyView(NavigationStack { WorkoutView(workout: workouts[0], library: Companion.shared.library) })
         case "graphs": AnyView(NavigationStack { WorkoutView(workout: workouts[0], library: Companion.shared.library) }

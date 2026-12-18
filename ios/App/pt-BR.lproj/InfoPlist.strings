@@ -1,0 +1,11 @@
+"CFBundleDisplayName" = "Elo";
+"NSBluetoothAlwaysUsageDescription" = "Conecta ao seu Galaxy Watch para ler a bateria e os dados de saúde.";
+"NSHealthUpdateUsageDescription" = "Salva passos, distância, andares, batimento, sono, treinos, oxigênio no sangue, variabilidade cardíaca, composição corporal e sessões de respiração do seu relógio.";
+"NSHealthShareUsageDescription" = "O Elo só lê altura, peso, sexo e idade, que o relógio precisa para medir a composição corporal.";
+"NSLocationWhenInUseUsageDescription" = "Busca o clima onde você está para o relógio, e os horários de oração se você ativar. Só a localização aproximada é usada.";
+"NSCalendarsFullAccessUsageDescription" = "Mostra seus próximos eventos no relógio.";
+"NSRemindersFullAccessUsageDescription" = "Mostra seus lembretes no relógio, onde você pode concluí-los.";
+"NSLocalNetworkUsageDescription" = "Envia as músicas que você escolher para o relógio pelo Wi-Fi.";
+"NSCameraUsageDescription" = "Mostra a câmera no relógio e tira fotos e vídeos por lá.";
+"NSMicrophoneUsageDescription" = "Grava o som dos vídeos que você faz pelo relógio.";
+"NSPhotoLibraryAddUsageDescription" = "Salva as fotos tiradas pelo relógio e as que ele envia para você.";

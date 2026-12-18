@@ -17,7 +17,7 @@ enum Sharing {
         case notNear, tooLarge
         var localizedStringResource: LocalizedStringResource {
             switch self {
-            case .notNear: "Your watch isn't connected. Open Galaxios on it and try again."
+            case .notNear: "Your watch isn't connected. Open Elo on it and try again."
             case .tooLarge: "That file is too large to send over Bluetooth. Files up to 16 MB can be sent."
             }
         }
@@ -117,7 +117,7 @@ enum Sharing {
             number += 1
         }
         try? data.write(to: url)
-        Alerts.show(Alerts.shared, title: "File from Watch", text: "\(url.lastPathComponent) is in Files > On My iPhone > Galaxios.")
+        Alerts.show(Alerts.shared, title: "File from Watch", text: "\(url.lastPathComponent) is in Files > On My iPhone > Elo.")
     }
 }
 

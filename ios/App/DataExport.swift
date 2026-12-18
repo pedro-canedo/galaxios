@@ -7,8 +7,8 @@ enum DataExport {
     /// A zip with a route for each workout, and tables of the workouts and health records.
     static func make(workouts: [(workout: Workout, name: String)], records: [HealthRecord]) throws -> URL {
         let files = FileManager.default
-        let folder = files.temporaryDirectory.appending(path: "Galaxios Export")
-        let zip = files.temporaryDirectory.appending(path: "Galaxios Export.zip")
+        let folder = files.temporaryDirectory.appending(path: "Elo Export")
+        let zip = files.temporaryDirectory.appending(path: "Elo Export.zip")
         try? files.removeItem(at: folder)
         try? files.removeItem(at: zip)
         let routes = folder.appending(path: "Routes")

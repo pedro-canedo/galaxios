@@ -23,7 +23,7 @@ struct SmallBatteryView: View {
                 Text("--")
                     .font(.system(.title, design: .rounded, weight: .semibold))
             }
-            Text(watch.map { $0.caption(at: now) } ?? "Open Galaxios")
+            Text(watch.map { $0.caption(at: now) } ?? "Open Elo")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
