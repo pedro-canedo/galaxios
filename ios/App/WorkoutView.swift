@@ -252,8 +252,8 @@ enum RouteColoring: CaseIterable, Identifiable {
 
     func title(_ sport: Sport) -> String {
         switch self {
-        case .plain: "Route"
-        case .pace: sport.showsSpeed ? "Speed" : "Pace"
+        case .plain: String(localized: "Route")
+        case .pace: sport.showsSpeed ? String(localized: "Speed") : String(localized: "Pace")
         case .heartRate: String(localized: "Heart Rate")
         }
     }

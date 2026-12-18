@@ -152,8 +152,8 @@ private struct WeeklyCard: View {
     }
 
     private func title(_ week: TrainingWeek) -> String {
-        if Calendar.current.isDate(week.start, equalTo: .now, toGranularity: .weekOfYear) { return "This Week" }
-        return "Week of \(week.start.formatted(.dateTime.day().month()))"
+        if Calendar.current.isDate(week.start, equalTo: .now, toGranularity: .weekOfYear) { return String(localized: "This Week") }
+        return String(localized: "Week of \(week.start.formatted(.dateTime.day().month()))")
     }
 }
 

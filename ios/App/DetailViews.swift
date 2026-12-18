@@ -71,7 +71,7 @@ struct MetricView: View {
                 }
                 if metric == .steps {
                     let days = link.archive.daily(.steps, days: 7, ago: 1)
-                    LabeledContent("Goal Reached", value: "\(days.filter { $0.high >= Double(companion.stepGoal) }.count) of 7 days")
+                    LabeledContent("Goal Reached", value: String(localized: "\(days.filter { $0.high >= Double(companion.stepGoal) }.count) of 7 days"))
                 }
             } header: {
                 Text("Trends")

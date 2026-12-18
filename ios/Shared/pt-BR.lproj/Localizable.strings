@@ -301,3 +301,9 @@
 "When the watch's battery is low or full, and when you reach your goal." = "Quando a bateria do relógio estiver fraca ou cheia, e quando você atingir a meta.";
 "Notifications are off for Elo. Find iPhone and the camera need them too." = "As notificações do Elo estão desligadas. Encontrar iPhone e a câmera também precisam delas.";
 "Your Watch" = "Seu relógio";
+"%lld of 7 days" = "%lld de 7 dias";
+"An estimate from each day's lowest readings. It isn't medical advice." = "Uma estimativa a partir das menores leituras de cada dia. Não é orientação médica.";
+"Daily averages, without today." = "Médias diárias, sem contar hoje.";
+"Route" = "Rota";
+"This Week" = "Esta semana";
+"Week of %@" = "Semana de %@";
