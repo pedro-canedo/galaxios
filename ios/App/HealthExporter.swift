@@ -158,7 +158,8 @@ final class HealthExporter: ObservableObject {
         }
         case .ecg: [sample(.heartRate, bpm, reading.value("hr"))]
         // Apple Health has no place for skin temperature or sweat loss: they stay in Galaxios
-        case .skin, .sweat: []
+        // Nor blood pressure: Elo's is an estimate, and stays out of Health
+        case .skin, .sweat, .pressure: []
         }
         let ready = samples.compactMap { $0 }
         guard !ready.isEmpty else { return true }

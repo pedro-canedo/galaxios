@@ -110,4 +110,11 @@
         <item quantity="one">%d minuto concluído</item>
         <item quantity="other">%d minutos concluídos</item>
     </plurals>
+    <string name="m_fail_no_keys">O relógio não sentiu os dedos. Encoste um em cada botão e tente de novo.</string>
+    <string name="place_ecg">Encoste a ponta do dedo no botão de cima</string>
+    <string name="place_body">Um dedo em cada botão, braços afastados do corpo</string>
+    <string name="place_oxygen">Apoie o braço numa mesa e fique parado</string>
+    <string name="place_starts">Começa sozinho</string>
+    <string name="kind_pressure">Pressão arterial</string>
+    <string name="result_pressure">Chegada do pulso, para a calibração</string>
 </resources>

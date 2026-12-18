@@ -17,10 +17,12 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -239,18 +241,107 @@ private fun Kind.how(): Int = when (this) {
     Kind.HRV -> R.string.how_hrv
     Kind.BODY -> R.string.how_body
     Kind.ECG -> R.string.how_ecg
+    Kind.PRESSURE -> R.string.how_ecg
     Kind.BREATHE, Kind.NIGHT, Kind.SWEAT -> R.string.how_breathe
 }
 
-/** Those that need the arm or fingers placed first wait for Start; the others begin at once. */
-private val Kind.startsAtOnce get() = this == Kind.HEART || this == Kind.SKIN
+/**
+ * Those that need the arm placed first wait for Start; the others begin at once. ECG and body
+ * composition begin at once too: the watch feels the fingers land, and counts from then.
+ */
+private val Kind.startsAtOnce get() = this == Kind.HEART || this == Kind.SKIN || this.waitsForFingers
+
+private val Kind.waitsForFingers get() = this == Kind.ECG || this == Kind.BODY || this == Kind.PRESSURE
+
+/**
+ * Where the hands go, drawn where they go: the keys are on the right edge of the screen, the top
+ * one at about two o'clock and the bottom one at four, so a glow sits there with a chevron
+ * pointing out at it. Oxygen shows the arm resting flat.
+ */
+@Composable
+private fun Placement(kind: Kind, modifier: Modifier = Modifier) {
+    val pulse = androidx.compose.animation.core.rememberInfiniteTransition(label = "place")
+    val beat by pulse.animateFloat(
+        0f, 1f,
+        androidx.compose.animation.core.infiniteRepeatable(
+            androidx.compose.animation.core.tween(1400, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+            androidx.compose.animation.core.RepeatMode.Restart
+        ),
+        label = "beat"
+    )
+    Canvas(modifier.fillMaxSize()) {
+        val centre = Offset(size.width / 2, size.height / 2)
+        val radius = size.minDimension / 2
+        fun key(degrees: Float) {
+            val angle = Math.toRadians(degrees.toDouble())
+            val cos = kotlin.math.cos(angle).toFloat()
+            val sin = kotlin.math.sin(angle).toFloat()
+            // The glow on the rim, by the key
+            drawArc(
+                Elo.Action.copy(alpha = 0.35f + 0.45f * (1 - beat)),
+                startAngle = degrees - 14f, sweepAngle = 28f, useCenter = false,
+                topLeft = Offset(centre.x - radius + 5.dp.toPx(), centre.y - radius + 5.dp.toPx()),
+                size = androidx.compose.ui.geometry.Size((radius - 5.dp.toPx()) * 2, (radius - 5.dp.toPx()) * 2),
+                style = Stroke(6.dp.toPx(), cap = StrokeCap.Round)
+            )
+            // A ripple going out through the key
+            drawArc(
+                Elo.Action.copy(alpha = 0.5f * (1 - beat)),
+                startAngle = degrees - 10f, sweepAngle = 20f, useCenter = false,
+                topLeft = Offset(centre.x - radius + 5.dp.toPx() - beat * 6.dp.toPx(), centre.y - radius + 5.dp.toPx() - beat * 6.dp.toPx()),
+                size = androidx.compose.ui.geometry.Size(
+                    (radius - 5.dp.toPx() + beat * 6.dp.toPx()) * 2, (radius - 5.dp.toPx() + beat * 6.dp.toPx()) * 2
+                ),
+                style = Stroke(3.dp.toPx(), cap = StrokeCap.Round)
+            )
+            // The chevron, sliding out toward the key
+            val at = radius - 22.dp.toPx() + beat * 6.dp.toPx()
+            val tip = Offset(centre.x + cos * at, centre.y + sin * at)
+            val back = 7.dp.toPx()
+            val side = 6.dp.toPx()
+            val path = Path().apply {
+                moveTo(tip.x - cos * back - sin * side, tip.y - sin * back + cos * side)
+                lineTo(tip.x, tip.y)
+                lineTo(tip.x - cos * back + sin * side, tip.y - sin * back - cos * side)
+            }
+            drawPath(path, Elo.Action.copy(alpha = 0.4f + 0.6f * beat), style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
+        when (kind) {
+            Kind.ECG, Kind.PRESSURE -> key(-30f)
+            Kind.BODY -> { key(-30f); key(30f) }
+            Kind.OXYGEN -> {
+                // The arm, flat on a table, with the watch on it
+                val y = size.height * 0.80f
+                val arm = 9.dp.toPx()
+                drawLine(Elo.Track, Offset(size.width * 0.18f, y + arm), Offset(size.width * 0.82f, y + arm), 2.dp.toPx())
+                drawLine(
+                    Elo.SecondaryLabel.copy(alpha = 0.6f), Offset(size.width * 0.24f, y), Offset(size.width * 0.76f, y),
+                    arm * 1.4f, cap = StrokeCap.Round
+                )
+                drawCircle(Elo.Action, 8.dp.toPx(), Offset(centre.x, y - 2.dp.toPx()))
+                drawCircle(
+                    Elo.Action.copy(alpha = 0.5f * (1 - beat)), 8.dp.toPx() + beat * 10.dp.toPx(),
+                    Offset(centre.x, y - 2.dp.toPx()), style = Stroke(2.dp.toPx())
+                )
+            }
+            else -> {}
+        }
+    }
+}
+
+private fun Kind.place(): Int = when (this) {
+    Kind.ECG, Kind.PRESSURE -> R.string.place_ecg
+    Kind.BODY -> R.string.place_body
+    else -> R.string.place_oxygen
+}
 
 @Composable
 private fun Menu(last: Map<Kind, String>, onProfile: () -> Unit, onStart: (Kind) -> Unit) {
     val context = LocalContext.current
     var night by remember { mutableStateOf(Night.settings(context)) }
     WatchList(stringResource(R.string.measure_title)) {
-        Kind.entries.filter { it.onDemand && it != Kind.BREATHE }.forEach { kind ->
+        // Pressure is measured from the iPhone's calibration, where the cuff's values go in
+        Kind.entries.filter { it.onDemand && it != Kind.BREATHE && it != Kind.PRESSURE }.forEach { kind ->
             item {
                 val seconds = stringResource(R.string.unit_seconds, kind.seconds)
                 val detail = last[kind]?.let { "$seconds\n" + stringResource(R.string.measure_last, it) } ?: seconds
@@ -344,28 +435,50 @@ private fun Measure(
         }
     }
 
+    // Waiting for the fingers, or for the arm before Start: show where they go
+    val now = state
+    val placing = (kind.waitsForFingers && (now == null || (now is Measuring.Going && !now.placed))) ||
+        (kind == Kind.OXYGEN && now == null && !started)
+    var wasPlaced by remember(kind, attempt) { mutableStateOf(false) }
+    LaunchedEffect(placing) {
+        // A tick when the fingers land, so the eyes can stay off the screen
+        if (!placing && kind.waitsForFingers && now is Measuring.Going && !wasPlaced) { tick(context); wasPlaced = true }
+    }
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+    if (placing) Placement(kind)
     Centered {
-        when (val now = state) {
-            null -> {
+        when {
+            placing -> {
+                Title(stringResource(kind.title))
+                Body((now as? Measuring.Going)?.hint?.takeIf { now.placed } ?: stringResource(kind.place()))
+                if (kind.waitsForFingers) Text(
+                    stringResource(R.string.place_starts), style = MaterialTheme.typography.caption2,
+                    color = Elo.SecondaryLabel, textAlign = TextAlign.Center
+                )
+                if (started) CapsuleButton(stringResource(R.string.action_cancel), onClick = onClose)
+                else CapsuleButton(stringResource(R.string.action_start), EloIcons.Play) { started = true }
+            }
+            now == null -> {
                 Title(stringResource(kind.title))
                 if (started) Countdown(0f, kind.seconds)
                 Body(stringResource(kind.how()))
                 if (started) CapsuleButton(stringResource(R.string.action_cancel), onClick = onClose)
                 else CapsuleButton(stringResource(R.string.action_start), EloIcons.Play) { started = true }
             }
-            is Measuring.Going -> {
+            now is Measuring.Going -> {
                 Title(stringResource(kind.title))
                 Countdown(now.progress, kind.seconds)
                 Body(now.hint ?: stringResource(kind.how()))
                 CapsuleButton(stringResource(R.string.action_cancel), onClick = onClose)
             }
-            is Measuring.Done -> Result(now.reading, onClose)
-            is Measuring.Failed -> Failure(now, onClose, onProfile) {
+            now is Measuring.Done -> Result(now.reading, onClose)
+            now is Measuring.Failed -> Failure(now, onClose, onProfile) {
                 state = null
                 attempt++
                 started = kind.startsAtOnce
             }
         }
+    }
     }
 }
 

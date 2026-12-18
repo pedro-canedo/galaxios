@@ -84,6 +84,17 @@ class Ecg {
         /** From the R peaks: the tall spikes, at least 0.3 s apart. */
         fun heartRate(trace: List<Float>, hz: Float): Int? {
             if (trace.size < hz * 5) return null
+            val peaks = peaks(trace, hz)
+            if (peaks.size < 4) return null
+            val intervals = peaks.zipWithNext { a, b -> (b - a) / hz }.sorted()
+            val median = intervals[intervals.size / 2]
+            val rate = (60 / median).roundToInt()
+            return rate.takeIf { it in 30..220 && intervals.count { abs(it - median) < median * 0.3f } >= intervals.size / 2 }
+        }
+
+        /** Where the R peaks are, as indexes into [trace]. */
+        fun peaks(trace: List<Float>, hz: Float): List<Int> {
+            if (trace.size < hz * 5) return emptyList()
             // The baseline wanders by several millivolts over 30 s, more than the R peaks rise
             val centred = withoutDrift(trace, hz)
             // The peaks point up or down depending on the arm the watch is on. Percentiles, not the
@@ -106,11 +117,7 @@ class Ecg {
                     i = top + gap
                 } else i++
             }
-            if (peaks.size < 4) return null
-            val intervals = peaks.zipWithNext { a, b -> (b - a) / hz }.sorted()
-            val median = intervals[intervals.size / 2]
-            val rate = (60 / median).roundToInt()
-            return rate.takeIf { it in 30..220 && intervals.count { abs(it - median) < median * 0.3f } >= intervals.size / 2 }
+            return peaks
         }
     }
 }

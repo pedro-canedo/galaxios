@@ -32,7 +32,7 @@ object HealthSensors {
     private const val NOTIFICATION_ID = 7301
 
     /** What the iPhone can ask for, as Galaxios Health names them. */
-    val kinds = listOf("heart", "oxygen", "skin", "hrv", "body", "ecg", "breathe")
+    val kinds = listOf("heart", "oxygen", "skin", "hrv", "body", "ecg", "breathe", "pressure")
     const val ACTION_NIGHT = "com.watchbridge.action.HEALTH_NIGHT"
     private const val RECEIVER = "com.watchbridge.health.TrackingReceiver"
     private const val PERMISSION = "com.watchbridge.permission.HEALTH_READINGS"
@@ -128,6 +128,7 @@ object HealthSensors {
                 "hrv" -> R.string.hs_hrv
                 "ecg" -> R.string.hs_ecg
                 "breathe" -> R.string.hs_breathe
+                "pressure" -> R.string.hs_pressure
                 else -> R.string.hs_body
             }
         )

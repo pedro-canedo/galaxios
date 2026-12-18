@@ -110,4 +110,11 @@
         <item quantity="one">%d minute done</item>
         <item quantity="other">%d minutes done</item>
     </plurals>
+    <string name="m_fail_no_keys">The watch didn\'t feel your fingers. Rest one on each key and try again</string>
+    <string name="place_ecg">Rest a fingertip on the top key</string>
+    <string name="place_body">One finger on each key, arms away from your body</string>
+    <string name="place_oxygen">Rest your arm on a table and keep still</string>
+    <string name="place_starts">Starts by itself</string>
+    <string name="kind_pressure">Blood Pressure</string>
+    <string name="result_pressure">Pulse arrival, for calibration</string>
 </resources>

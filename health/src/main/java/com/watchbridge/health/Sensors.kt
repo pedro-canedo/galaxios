@@ -9,6 +9,7 @@ import com.samsung.android.service.health.tracking.HealthTrackingService
 import com.samsung.android.service.health.tracking.data.DataPoint
 import com.samsung.android.service.health.tracking.data.ExerciseType
 import com.samsung.android.service.health.tracking.data.HealthTrackerType
+import com.samsung.android.service.health.tracking.data.PpgType
 import com.samsung.android.service.health.tracking.data.TrackerUserProfile
 import com.samsung.android.service.health.tracking.data.ValueKey
 import kotlinx.coroutines.channels.awaitClose
@@ -27,7 +28,8 @@ import kotlin.math.sqrt
 
 /** What a measurement is doing. [progress] is 0 to 1. */
 sealed interface Measuring {
-    data class Going(val progress: Float, val hint: String?) : Measuring
+    /** [placed]: the fingers are on the keys, for those that wait for them. */
+    data class Going(val progress: Float, val hint: String?, val placed: Boolean = true) : Measuring
     data class Done(val reading: Reading) : Measuring
     data class Failed(val problem: Problem, val message: String) : Measuring
 }
@@ -44,6 +46,8 @@ enum class Kind(@StringRes val title: Int, val seconds: Int, val onDemand: Boole
     BODY(R.string.kind_body, 30),
     ECG(R.string.kind_ecg, 30),
     BREATHE(R.string.kind_breathe, 60),
+    /** ECG and pulse together, for blood pressure: started from the iPhone's calibration. */
+    PRESSURE(R.string.kind_pressure, 30),
     NIGHT(R.string.kind_night, 0, onDemand = false),
     SWEAT(R.string.kind_sweat, 0, onDemand = false)
 }
@@ -75,6 +79,7 @@ data class Reading(
         Kind.NIGHT -> values["sdnn"]?.let { context.getString(R.string.unit_ms, it.toFloat().roundToInt()) }
             ?: context.getString(R.string.unit_celsius, values["temp"]!!.toFloat())
         Kind.SWEAT -> context.getString(R.string.unit_ml, values["ml"]!!.toInt())
+        Kind.PRESSURE -> context.getString(R.string.unit_ms, values["pat"]!!.toFloat().roundToInt())
     }
 
     /** A line under the number, saying what it is. */
@@ -90,6 +95,7 @@ data class Reading(
         Kind.ECG -> context.getString(R.string.result_ecg, values["seconds"]?.toInt() ?: 30)
         Kind.BREATHE -> values["hr"]?.let { context.getString(R.string.unit_bpm, it.toInt()) }
         Kind.NIGHT, Kind.SWEAT -> null
+        Kind.PRESSURE -> context.getString(R.string.result_pressure)
     }
 
     /** The ECG trace in millivolts, and its samples a second, when there is one. */
@@ -149,7 +155,121 @@ class Sensors(private val context: Context) {
     }
 
     /** [length] in seconds, for breathing. */
-    fun measure(kind: Kind, profile: Profile?, length: Int = kind.seconds): Flow<Measuring> = callbackFlow {
+    fun measure(kind: Kind, profile: Profile?, length: Int = kind.seconds): Flow<Measuring> =
+        if (kind == Kind.PRESSURE) pressure() else one(kind, profile, length)
+
+    /**
+     * ECG and pulse at once, for 30 s from when the fingertip lands, then the pulse's arrival time.
+     * Both recordings are also kept in the app's own folder, to work the fit out away from the
+     * watch; they never leave it on their own.
+     */
+    private fun pressure(): Flow<Measuring> = callbackFlow {
+        val started = System.currentTimeMillis()
+        val service = try {
+            service()
+        } catch (e: Exception) {
+            trySend(Measuring.Failed(Problem.UNAVAILABLE, context.getString(R.string.m_fail_platform)))
+            close()
+            return@callbackFlow
+        }
+        val types = service.trackingCapability.supportHealthTrackerTypes
+        if (HealthTrackerType.ECG_ON_DEMAND !in types || HealthTrackerType.PPG_ON_DEMAND !in types) {
+            trySend(Measuring.Failed(Problem.UNAVAILABLE, context.getString(R.string.m_fail_cant)))
+            close()
+            return@callbackFlow
+        }
+        val ecgTracker = service.getHealthTracker(HealthTrackerType.ECG_ON_DEMAND)
+        val ppgTracker = service.getHealthTracker(HealthTrackerType.PPG_ON_DEMAND, setOf(PpgType.GREEN))
+        val record = PulseArrival()
+        var leadOn = false
+        var settling = 0
+        var offSince = 0L
+        // The ECG comes in batches of ten that share one time: each is 2 ms after the one before
+        var batchAt = 0L
+        var inBatch = 0
+        var hint: String? = context.getString(R.string.m_hint_finger)
+        var ended = false
+
+        fun fail(problem: Problem, message: String) {
+            if (ended) return
+            ended = true
+            trySend(Measuring.Failed(problem, message))
+            close()
+        }
+
+        ecgTracker.setEventListener(object : HealthTracker.TrackerEventListener {
+            override fun onDataReceived(points: MutableList<DataPoint>) = points.forEach { point ->
+                when (point.value(ValueKey.EcgSet.LEAD_OFF)) {
+                    0 -> leadOn = true
+                    5 -> leadOn = false
+                    else -> {}
+                }
+                val at = point.timestamp
+                inBatch = if (at == batchAt) inBatch + 1 else 0
+                batchAt = at
+                val mv = point.value(ValueKey.EcgSet.ECG_MV)
+                synchronized(record) {
+                    if (leadOn && mv != null) {
+                        offSince = 0
+                        // The first two seconds after the finger lands are the circuit settling
+                        if (settling < 1000) settling++ else record.ecg(at + 2L * inBatch, mv)
+                        hint = context.getString(R.string.m_hint_finger_still)
+                    } else {
+                        val now = System.currentTimeMillis()
+                        if (offSince == 0L) offSince = now
+                        // A short lift is fine; a long one starts again
+                        if (now - offSince > 2000) { record.clear(); settling = 0 }
+                        hint = context.getString(if (record.ecgCount > 0) R.string.m_hint_finger_keep else R.string.m_hint_finger)
+                    }
+                }
+            }
+            override fun onFlushCompleted() {}
+            override fun onError(error: HealthTracker.TrackerError) = fail(Problem.UNAVAILABLE, context.getString(R.string.m_fail_no_access))
+        })
+        ppgTracker.setEventListener(object : HealthTracker.TrackerEventListener {
+            override fun onDataReceived(points: MutableList<DataPoint>) = points.forEach { point ->
+                val green = point.value(ValueKey.PpgSet.PPG_GREEN) ?: return@forEach
+                synchronized(record) { if (record.ecgCount > 0 || settling >= 900) record.ppg(point.timestamp, green.toFloat()) }
+            }
+            override fun onFlushCompleted() {}
+            override fun onError(error: HealthTracker.TrackerError) = fail(Problem.UNAVAILABLE, context.getString(R.string.m_fail_no_access))
+        })
+
+        launch {
+            while (!ended) {
+                delay(500)
+                val elapsed = (System.currentTimeMillis() - started) / 1000
+                val seconds = synchronized(record) { record.seconds }
+                when {
+                    seconds >= Kind.PRESSURE.seconds -> {
+                        val (values, files) = synchronized(record) { record.result() to record.csv() }
+                        val at = System.currentTimeMillis()
+                        runCatching {
+                            val folder = java.io.File(context.getExternalFilesDir(null), "pressure").apply { mkdirs() }
+                            java.io.File(folder, "$at-ecg.csv").writeText(files.first)
+                            java.io.File(folder, "$at-ppg.csv").writeText(files.second)
+                        }
+                        if (values == null) fail(Problem.MOTION, context.getString(R.string.m_fail_ecg_unclear))
+                        else {
+                            ended = true
+                            Log.i(TAG, "PRESSURE: $values")
+                            trySend(Measuring.Done(Reading(Kind.PRESSURE, at, values)))
+                            close()
+                        }
+                    }
+                    record.ecgCount == 0 && settling == 0 && elapsed >= 60 ->
+                        fail(Problem.NO_CONTACT, context.getString(R.string.m_fail_no_finger))
+                    else -> trySend(Measuring.Going((seconds / Kind.PRESSURE.seconds).coerceIn(0f, 0.99f), hint, placed = leadOn))
+                }
+            }
+        }
+        awaitClose {
+            runCatching { ecgTracker.unsetEventListener() }
+            runCatching { ppgTracker.unsetEventListener() }
+        }
+    }
+
+    private fun one(kind: Kind, profile: Profile?, length: Int): Flow<Measuring> = callbackFlow {
         val started = System.currentTimeMillis()
         // The pulse takes 5 to 20 seconds to lock on: HRV's minute counts from then
         var locked = 0L
@@ -181,6 +301,7 @@ class Sensors(private val context: Context) {
             Kind.BODY -> HealthTrackerType.BIA_ON_DEMAND
             Kind.ECG -> HealthTrackerType.ECG_ON_DEMAND
             Kind.NIGHT, Kind.SWEAT -> error("$kind is tracked, not measured")
+            Kind.PRESSURE -> error("measured by pressure()")
         }
         if (type !in service.trackingCapability.supportHealthTrackerTypes) {
             trySend(Measuring.Failed(Problem.UNAVAILABLE, context.getString(R.string.m_fail_cant)))
@@ -200,6 +321,9 @@ class Sensors(private val context: Context) {
         val temperatures = mutableListOf<Pair<Float, Float>>()
         val ecg = Ecg()
         var leadOn = false
+        // Body composition: the last state the watch gave, and when both fingers first landed
+        var bodyStatus: Int? = null
+        var placedAt = 0L
 
         var ended = false
 
@@ -258,7 +382,7 @@ class Sensors(private val context: Context) {
                         hint = if (ecg.started) context.getString(R.string.m_hint_finger_keep) else context.getString(R.string.m_hint_finger)
                     }
                 }
-                Kind.NIGHT, Kind.SWEAT -> {}
+                Kind.NIGHT, Kind.SWEAT, Kind.PRESSURE -> {}
                 Kind.HEART, Kind.HRV, Kind.BREATHE -> {
                     val ibis = point.value(ValueKey.HeartRateSet.IBI_LIST).orEmpty()
                     val states = point.value(ValueKey.HeartRateSet.IBI_STATUS_LIST).orEmpty()
@@ -279,6 +403,7 @@ class Sensors(private val context: Context) {
                 }
                 Kind.BODY -> {
                     val status = point.value(ValueKey.BiaSet.STATUS)
+                    bodyStatus = status
                     val fat = point.value(ValueKey.BiaSet.BODY_FAT_RATIO)
                     if (status == 0 && fat != null && fat > 0f) finish(buildMap {
                         put("fat", fat)
@@ -342,7 +467,23 @@ class Sensors(private val context: Context) {
                     } ?: fail(Problem.MOTION, context.getString(R.string.m_fail_ecg_unclear))
                     kind == Kind.ECG && !ecg.started && elapsed >= 60 ->
                         fail(Problem.NO_CONTACT, context.getString(R.string.m_fail_no_finger))
-                    kind == Kind.ECG -> trySend(Measuring.Going(ecg.progress, hint))
+                    kind == Kind.ECG -> trySend(Measuring.Going(ecg.progress, hint, placed = leadOn))
+                    // Body composition starts when both fingers are on the keys, and counts from then
+                    kind == Kind.BODY -> {
+                        val placed = bodyStatus.let { it != null && it !in 7..9 }
+                        if (placed && placedAt == 0L) placedAt = System.currentTimeMillis()
+                        val since = if (placedAt > 0) System.currentTimeMillis() - placedAt else 0L
+                        when {
+                            placedAt == 0L && elapsed >= 60 ->
+                                fail(Problem.NO_CONTACT, context.getString(R.string.m_fail_no_keys))
+                            placedAt > 0 && since >= (kind.seconds + 20) * 1000L ->
+                                fail(Problem.OTHER, context.getString(R.string.m_fail_slow))
+                            else -> trySend(Measuring.Going(
+                                if (placedAt > 0) (since / (kind.seconds * 1000f)).coerceIn(0f, 0.99f) else 0f,
+                                hint, placed
+                            ))
+                        }
+                    }
                     kind == Kind.BREATHE && elapsed >= length -> {
                         val clean = steady(beats)
                         finish(buildMap {

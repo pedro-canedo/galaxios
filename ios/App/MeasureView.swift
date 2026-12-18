@@ -21,6 +21,15 @@ struct MeasureView: View {
                     if readings.asked == kind { Text("On the watch: \(kind.how)") }
                 }
             }
+            Section {
+                NavigationLink { PressureView(readings: readings) } label: {
+                    Label { Text("Blood Pressure") } icon: {
+                        Image(systemName: "heart.text.square.fill").foregroundStyle(Elo.attention)
+                    }
+                }
+            } footer: {
+                Text("Calibrated with your own arm cuff. No value is shown until it has proved itself.")
+            }
             NightSection(readings: readings)
             if readings.latest[.sweat] != nil {
                 Section { NavigationLink { ReadingHistoryView(kind: .sweat, readings: readings) } label: { summary(.sweat) } }
@@ -385,6 +394,7 @@ extension WatchReading.Kind {
         case .breathe: Elo.confirm
         case .night: Elo.tint
         case .sweat: Elo.tint
+        case .pressure: Elo.attention
         }
     }
 }

@@ -4,11 +4,11 @@ import WidgetKit
 /// A measurement from Galaxios Health, Samsung's sensors on the watch.
 struct WatchReading: Identifiable, Codable, Equatable {
     enum Kind: String, Codable, CaseIterable, Identifiable {
-        case heart, oxygen, skin, hrv, body, ecg, breathe, night, sweat
+        case heart, oxygen, skin, hrv, body, ecg, breathe, night, sweat, pressure
         var id: String { rawValue }
 
         /// Started on the watch or from here; the others come by themselves.
-        var isMeasured: Bool { self != .night && self != .sweat }
+        var isMeasured: Bool { self != .night && self != .sweat && self != .pressure }
 
         var title: String {
             switch self {
@@ -21,6 +21,7 @@ struct WatchReading: Identifiable, Codable, Equatable {
             case .breathe: String(localized: "Breathe")
             case .night: String(localized: "Overnight")
             case .sweat: String(localized: "Sweat Loss")
+            case .pressure: String(localized: "Blood Pressure")
             }
         }
 
@@ -35,6 +36,7 @@ struct WatchReading: Identifiable, Codable, Equatable {
             case .breathe: "wind"
             case .night: "bed.double.fill"
             case .sweat: "drop.triangle.fill"
+            case .pressure: "heart.text.square.fill"
             }
         }
 
@@ -50,6 +52,7 @@ struct WatchReading: Identifiable, Codable, Equatable {
             case .breathe: String(localized: "Breathe in as the circle grows, and out as it shrinks.")
             case .night: String(localized: "Measured while you sleep.")
             case .sweat: String(localized: "Estimated during runs the watch records.")
+            case .pressure: String(localized: "Rest your arm on a table and a fingertip of the other hand on the top key for 30 seconds.")
             }
         }
     }
@@ -107,6 +110,7 @@ struct WatchReading: Identifiable, Codable, Equatable {
         case .body: value("fat")
         case .breathe: value("minutes")
         case .sweat: value("ml")
+        case .pressure: value("pat")
         }
     }
 
@@ -118,6 +122,7 @@ struct WatchReading: Identifiable, Codable, Equatable {
         case .hrv, .night: value("sdnn") != nil ? "ms" : "°C"
         case .breathe: "min"
         case .sweat: "ml"
+        case .pressure: "ms"
         }
     }
 
@@ -132,6 +137,7 @@ struct WatchReading: Identifiable, Codable, Equatable {
         case .breathe: "\(Int(value("minutes") ?? 1)) min"
         case .night: value("sdnn").map { "HRV \(Int($0)) ms" } ?? value("temp").map(Self.celsius) ?? "–"
         case .sweat: "\(Int(value("ml") ?? 0)) ml"
+        case .pressure: "\(Int(value("pat") ?? 0)) ms"
         }
     }
 
@@ -151,6 +157,7 @@ struct WatchReading: Identifiable, Codable, Equatable {
              value("hours").map { $0.formatted(.number.precision(.fractionLength(1))) + " h" }]
                 .compactMap { $0 }.joined(separator: ", ").nilIfEmpty
         case .sweat: String(localized: "during your run")
+        case .pressure: String(localized: "Pulse arrival, for the calibration")
         default: nil
         }
     }

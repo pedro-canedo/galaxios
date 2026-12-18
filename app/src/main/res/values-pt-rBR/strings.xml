@@ -393,4 +393,5 @@
     <string name="hs_body">Composição corporal</string>
     <string name="hs_asked">O iPhone pediu uma medição. Toque para começar.</string>
     <string name="hs_breathe_asked">O iPhone começou uma respiração. Toque para começar.</string>
+    <string name="hs_pressure">Pressão arterial, pedida pelo iPhone</string>
 </resources>
