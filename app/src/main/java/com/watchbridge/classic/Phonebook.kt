@@ -30,7 +30,8 @@ class Phonebook private constructor(private val context: Context) {
     sealed interface SyncState {
         data object Idle : SyncState
         data object Syncing : SyncState
-        data class Failed(val reason: String) : SyncState
+        /** [refused]: the iPhone said no, contact sharing is off for the watch. */
+        data class Failed(val refused: Boolean) : SyncState
     }
 
     private val dir = File(context.filesDir, "phonebook").apply { mkdirs() }
@@ -104,10 +105,7 @@ class Phonebook private constructor(private val context: Context) {
             true
         } catch (e: Exception) {
             Log.w(TAG, "Sync failed", e)
-            _state.value = SyncState.Failed(
-                if (e is ObexSession.ObexException && e.isRefused) "Allow it on the iPhone: Settings > Bluetooth > ⓘ next to the watch > Sync Contacts"
-                else "Couldn't reach the iPhone"
-            )
+            _state.value = SyncState.Failed(refused = e is ObexSession.ObexException && e.isRefused)
             false
         }
     }

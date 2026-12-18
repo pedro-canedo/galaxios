@@ -25,6 +25,10 @@ import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
 import com.watchbridge.R
+import androidx.compose.foundation.layout.fillMaxWidth
+import com.watchbridge.ui.theme.EloIcons
+import com.watchbridge.ui.theme.Elo
+import androidx.compose.ui.res.stringResource
 import com.watchbridge.ancs.AncsConstants
 import com.watchbridge.call.WatchCalls
 import com.watchbridge.ui.components.CircleButton
@@ -79,7 +83,7 @@ class IncomingCallActivity : ComponentActivity() {
 
     private fun readExtras(intent: Intent) {
         callUid = intent.getIntExtra("call_uid", -1)
-        callerName = intent.getStringExtra("caller_name") ?: "Unknown Caller"
+        callerName = intent.getStringExtra("caller_name") ?: ""
     }
 
     private fun performAction(actionId: Byte) {
@@ -94,26 +98,32 @@ class IncomingCallActivity : ComponentActivity() {
     }
 }
 
+/** Who is calling, large; decline in coral and answer in mint, each with its word below. */
 @Composable
 private fun IncomingCallScreen(callerName: String, onAccept: () -> Unit, onDecline: () -> Unit) =
-    WatchScreen(SystemColors.Gray) {
+    WatchScreen {
         Column(
-            Modifier.fillMaxSize().padding(top = 40.dp, bottom = 30.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween
+            Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
         ) {
-            Column(Modifier.padding(horizontal = 26.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    callerName, style = MaterialTheme.typography.title1, textAlign = TextAlign.Center,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis
+            Text(
+                stringResource(R.string.call_from_iphone), style = MaterialTheme.typography.caption2,
+                color = Elo.SecondaryLabel
+            )
+            Text(
+                callerName.ifBlank { stringResource(R.string.call_unknown) },
+                style = MaterialTheme.typography.title1, textAlign = TextAlign.Center
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+                CircleButton(
+                    EloIcons.Close, stringResource(R.string.call_decline), Elo.Attention, 56.dp,
+                    filled = true, showLabel = true, onClick = onDecline
                 )
-                Text(
-                    "iPhone call", style = MaterialTheme.typography.body2,
-                    color = MaterialTheme.colors.onSurfaceVariant
+                CircleButton(
+                    EloIcons.Phone, stringResource(R.string.call_accept), Elo.Confirm, 56.dp,
+                    filled = true, showLabel = true, onClick = onAccept
                 )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(30.dp)) {
-                CircleButton(R.drawable.ic_call_decline, "Decline", SystemColors.Red, 60.dp, filled = true, onClick = onDecline)
-                CircleButton(R.drawable.ic_call_accept, "Accept", SystemColors.Green, 60.dp, filled = true, onClick = onAccept)
             }
         }
     }

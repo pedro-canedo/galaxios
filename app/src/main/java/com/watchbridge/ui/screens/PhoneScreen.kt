@@ -44,6 +44,10 @@ import androidx.wear.compose.material.Icon
 import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
 import com.watchbridge.R
+import com.watchbridge.ui.components.LineIcon
+import com.watchbridge.ui.theme.EloIcons
+import com.watchbridge.ui.theme.Elo
+import androidx.compose.ui.res.stringResource
 import com.watchbridge.call.CallLink
 import com.watchbridge.classic.Phonebook
 import com.watchbridge.ui.components.CapsuleButton
@@ -89,26 +93,29 @@ fun PhoneScreen() {
         if (book.syncCalls()) book.syncContactsIfStale()
     }
 
-    WatchList("Phone", SystemColors.Green) {
+    WatchList(stringResource(R.string.phone_title)) {
         when (val s = state) {
             is Phonebook.SyncState.Syncing -> item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Spinner(size = 16.dp)
-                    Footnote("  Updating from iPhone")
+                    Footnote(stringResource(R.string.phone_updating))
                 }
             }
-            is Phonebook.SyncState.Failed -> item { Footnote(s.reason, SystemColors.Orange) }
+            // With nothing to show, the empty state below says it instead
+            is Phonebook.SyncState.Failed -> if (calls.isNotEmpty() || contacts.isNotEmpty()) {
+                item { Footnote(stringResource(s.text), Elo.Attention) }
+            }
             else -> Unit
         }
 
         if (calls.isNotEmpty()) {
-            item { SectionHeader("Recents") }
+            item { SectionHeader(stringResource(R.string.phone_recents)) }
             calls.take(MAX_RECENTS).forEach { recent ->
                 item {
                     PersonRow(
                         name = recent.name.ifBlank { recent.number },
-                        detail = "${recent.type.label} · ${DateUtils.getRelativeTimeSpanString(recent.at)}",
-                        nameColor = if (recent.type == Phonebook.CallType.MISSED) SystemColors.Red else Color.White,
+                        detail = "${stringResource(recent.type.label)} · ${DateUtils.getRelativeTimeSpanString(recent.at)}",
+                        nameColor = if (recent.type == Phonebook.CallType.MISSED) Elo.Attention else Elo.Label,
                         photo = null
                     ) { if (recent.number.isNotBlank()) call(recent.number) }
                 }
@@ -116,19 +123,32 @@ fun PhoneScreen() {
         }
 
         if (contacts.isNotEmpty()) {
-            item { SectionHeader("Contacts") }
+            item { SectionHeader(stringResource(R.string.phone_contacts)) }
             contacts.forEach { contact ->
                 val number = contact.phones.firstOrNull() ?: return@forEach
                 item {
-                    PersonRow(contact.name, number, Color.White, book.photoFile(contact)) { call(number) }
+                    PersonRow(contact.name, number, Elo.Label, book.photoFile(contact)) { call(number) }
                 }
             }
-        } else if (state !is Phonebook.SyncState.Syncing) {
-            item { Footnote("Contacts appear here once the iPhone shares them.") }
+        } else if (calls.isEmpty() && state !is Phonebook.SyncState.Syncing) {
+            item {
+                Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    val failed = state as? Phonebook.SyncState.Failed
+                    LineIcon(
+                        if (failed != null) EloIcons.Warn else EloIcons.Phone,
+                        tint = if (failed != null) Elo.Attention else Elo.Confirm, size = 26.dp
+                    )
+                    Text(stringResource(R.string.phone_empty_title), style = MaterialTheme.typography.title3)
+                    Footnote(stringResource(failed?.text ?: R.string.phone_empty), Elo.Label)
+                }
+            }
         }
 
         item {
-            CapsuleButton("Update from iPhone", color = null, enabled = state !is Phonebook.SyncState.Syncing) {
+            CapsuleButton(
+                stringResource(R.string.phone_update), EloIcons.Refresh, color = null,
+                enabled = state !is Phonebook.SyncState.Syncing
+            ) {
                 scope.launch { if (book.syncContacts()) book.syncCalls() }
             }
         }
@@ -137,29 +157,29 @@ fun PhoneScreen() {
 
 private const val MAX_RECENTS = 12
 
+private val Phonebook.SyncState.Failed.text
+    get() = if (refused) R.string.phone_refused else R.string.phone_unreachable
+
 private val Phonebook.CallType.label
     get() = when (this) {
-        Phonebook.CallType.MISSED -> "Missed"
-        Phonebook.CallType.RECEIVED -> "Incoming"
-        Phonebook.CallType.DIALED -> "Outgoing"
+        Phonebook.CallType.MISSED -> R.string.phone_missed
+        Phonebook.CallType.RECEIVED -> R.string.phone_incoming
+        Phonebook.CallType.DIALED -> R.string.phone_outgoing
     }
 
 @Composable
 private fun PersonRow(name: String, detail: String, nameColor: Color, photo: File?, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().pressable(onClick = onClick).background(SystemColors.Platter, PlatterShape)
-            .defaultMinSize(minHeight = 48.dp).padding(horizontal = 10.dp, vertical = 7.dp),
+        Modifier.fillMaxWidth().pressable(onClick = onClick).background(Elo.Surface, PlatterShape)
+            .defaultMinSize(minHeight = 52.dp).padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Avatar(name, photo)
-        Column(Modifier.padding(start = 9.dp).weight(1f)) {
-            Text(name, color = nameColor, style = MaterialTheme.typography.body1, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                detail, style = MaterialTheme.typography.caption3, color = MaterialTheme.colors.onSurfaceVariant,
-                maxLines = 1, overflow = TextOverflow.Ellipsis
-            )
+        Column(Modifier.padding(start = 10.dp, end = 6.dp).weight(1f)) {
+            Text(name, color = nameColor, style = MaterialTheme.typography.body1)
+            Text(detail, style = MaterialTheme.typography.caption2, color = Elo.SecondaryLabel)
         }
-        Icon(painterResource(R.drawable.ic_phone), "Call", Modifier.size(16.dp), tint = SystemColors.Green)
+        Icon(EloIcons.Chevron, stringResource(R.string.phone_call), Modifier.size(16.dp), tint = Elo.SecondaryLabel)
     }
 }
 
@@ -169,30 +189,20 @@ private fun Avatar(name: String, photo: File?) {
     if (bitmap != null) {
         Image(bitmap, null, Modifier.size(32.dp).clip(CircleShape), contentScale = ContentScale.Crop)
     } else {
-        Box(
-            Modifier.size(32.dp).background(SystemColors.Gray, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            val initials = name.split(' ').filter { it.isNotBlank() }.take(2)
-                .joinToString("") { it.first().uppercase() }
-            Text(initials.ifEmpty { "#" }, style = MaterialTheme.typography.caption2)
-        }
+        Icon(EloIcons.Phone, null, Modifier.size(22.dp), tint = Elo.Action)
     }
 }
 
 /** Through the hands-free link: the iPhone places the call, the watch carries the audio. */
 internal fun dial(context: Context, number: String) {
     if (!CallLink.isUp(context)) {
-        Toast.makeText(
-            context, "Connect calls first: on the iPhone, open Settings > Bluetooth and tap the watch.",
-            Toast.LENGTH_LONG
-        ).show()
+        Toast.makeText(context, context.getString(R.string.phone_connect_first), Toast.LENGTH_LONG).show()
         return
     }
     runCatching {
         @Suppress("MissingPermission")
         context.getSystemService(TelecomManager::class.java).placeCall(Uri.fromParts("tel", number, null), null)
     }.onFailure {
-        Toast.makeText(context, "Couldn't call: ${it.message}", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, context.getString(R.string.phone_call_failed, it.message), Toast.LENGTH_LONG).show()
     }
 }

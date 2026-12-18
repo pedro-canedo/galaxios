@@ -26,7 +26,7 @@ class CallActivity : Activity() {
             checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED -> dial(this, number)
             else -> {
                 // The permission is asked for on the Phone screen
-                Toast.makeText(this, "Allow calls once: open Phone in Galaxios.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, getString(com.watchbridge.R.string.phone_allow_once), Toast.LENGTH_LONG).show()
                 startActivity(Intent(this, MainActivity::class.java))
             }
         }

@@ -28,6 +28,10 @@ import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
 import com.watchbridge.R
+import androidx.compose.foundation.layout.fillMaxWidth
+import com.watchbridge.ui.theme.EloIcons
+import com.watchbridge.ui.theme.Elo
+import androidx.compose.ui.res.stringResource
 import com.watchbridge.ancs.AncsConstants
 import com.watchbridge.notification.CallNotificationHandler
 import com.watchbridge.ui.components.CircleButton
@@ -82,7 +86,7 @@ class OngoingCallActivity : ComponentActivity() {
 
     private fun readExtras(intent: Intent) {
         callUid = intent.getIntExtra("call_uid", -1)
-        callerName = intent.getStringExtra("caller_name") ?: "Active Call"
+        callerName = intent.getStringExtra("caller_name") ?: ""
         startedAt = intent.getLongExtra(CallNotificationHandler.EXTRA_STARTED_AT, 0L)
             .takeIf { it > 0 } ?: System.currentTimeMillis()
     }
@@ -110,22 +114,24 @@ private fun OngoingCallScreen(callerName: String, startedAt: Long, onHangUp: () 
             delay(1000 - (System.currentTimeMillis() - startedAt) % 1000)
         }
     }
-    WatchScreen(SystemColors.Green) {
+    WatchScreen {
         Column(
-            Modifier.fillMaxSize().padding(top = 44.dp, bottom = 26.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween
+            Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)
         ) {
-            Column(Modifier.padding(horizontal = 26.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    callerName, style = MaterialTheme.typography.title1, textAlign = TextAlign.Center,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    "%d:%02d".format(elapsedSeconds / 60, elapsedSeconds % 60),
-                    style = NumberStyle.copy(fontSize = 17.sp), color = SystemColors.Green
-                )
-            }
-            CircleButton(R.drawable.ic_call_decline, "Hang Up", SystemColors.Red, 60.dp, filled = true, onClick = onHangUp)
+            Text(
+                callerName.ifBlank { stringResource(R.string.call_active) },
+                style = MaterialTheme.typography.title2, textAlign = TextAlign.Center
+            )
+            Text(
+                "%d:%02d".format(elapsedSeconds / 60, elapsedSeconds % 60),
+                style = NumberStyle.copy(fontSize = 34.sp)
+            )
+            CircleButton(
+                EloIcons.Phone, stringResource(R.string.call_end), Elo.Attention, 56.dp,
+                filled = true, showLabel = true, onClick = onHangUp
+            )
         }
     }
 }
