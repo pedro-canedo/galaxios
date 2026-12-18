@@ -387,6 +387,7 @@ final class Companion: ObservableObject {
         readings.problem = nil
         readings.result = nil
         readings.isOpenOnWatch = false
+        readings.askedAt = .now
         if link.send(Message.json("measure", ["kind": kind.rawValue, "minutes": minutes])) {
             readings.asked = kind
             return true

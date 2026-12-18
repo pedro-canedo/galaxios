@@ -42,7 +42,7 @@ struct MeasureView: View {
     private func row(_ kind: WatchReading.Kind) -> some View {
         HStack(alignment: .firstTextBaseline) {
             NavigationLink { ReadingHistoryView(kind: kind, readings: readings) } label: { summary(kind) }
-            if readings.asked == kind {
+            if readings.isWaiting(for: kind) {
                 Button { measuring = kind } label: { ProgressView() }
             } else if kind == .breathe {
                 Menu("Start") {
@@ -88,7 +88,7 @@ struct MeasuringSheet: View {
     @State private var waitedLong = false
 
     var body: some View {
-        let result = readings.result.flatMap { $0.kind == kind ? $0 : nil }
+        let result = readings.answer(to: kind)
         VStack(spacing: 20) {
             MeasureAnimation(kind: kind, isDone: result != nil, failed: readings.problem != nil)
                 .frame(width: 200, height: 200)
@@ -145,6 +145,10 @@ struct MeasuringSheet: View {
         .animation(.smooth, value: readings.isOpenOnWatch)
         .animation(.smooth, value: waitedLong)
         .sensoryFeedback(.success, trigger: result?.id)
+        .onChange(of: result?.id) { _, id in
+            // Done: nothing is pending any more, on this screen or in the list
+            if id != nil, readings.asked == kind { readings.asked = nil }
+        }
         .task {
             try? await Task.sleep(for: .seconds(6))
             waitedLong = true

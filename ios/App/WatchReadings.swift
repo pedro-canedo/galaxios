@@ -194,6 +194,8 @@ final class WatchReadings: ObservableObject {
     @Published var asked: WatchReading.Kind?
     /// Why the watch couldn't, when it couldn't.
     @Published var problem: String?
+    /// When it was asked for: any reading of that kind since then is its result.
+    @Published var askedAt: Date?
     /// The watch has the measurement on screen.
     @Published var isOpenOnWatch = false
     /// What the measurement asked for here came back with, until it's been seen.
@@ -217,6 +219,17 @@ final class WatchReadings: ObservableObject {
 
     func all(_ kind: WatchReading.Kind) -> [WatchReading] { history.filter { $0.kind == kind } }
 
+    /// The reading of [kind] that came in since it was asked for, if any. The watch's clock may
+    /// run a little apart from the iPhone's, hence the margin.
+    func answer(to kind: WatchReading.Kind) -> WatchReading? {
+        if let result, result.kind == kind { return result }
+        guard let askedAt else { return nil }
+        return history.first { $0.kind == kind && $0.date >= askedAt.addingTimeInterval(-10) }
+    }
+
+    /// Still waiting for [kind] from the watch.
+    func isWaiting(for kind: WatchReading.Kind) -> Bool { asked == kind && answer(to: kind) == nil }
+
     func add(_ reading: WatchReading) {
         var reading = reading
         reading.trace = nil
@@ -224,8 +237,8 @@ final class WatchReadings: ObservableObject {
         history.append(reading)
         history.sort { $0.date > $1.date }
         if history.count > Self.kept { history.removeLast(history.count - Self.kept) }
-        if asked == reading.kind {
-            asked = nil
+        if asked == reading.kind || (askedAt.map { reading.date >= $0.addingTimeInterval(-10) } ?? false) {
+            if asked == reading.kind { asked = nil }
             result = reading
         }
         if let data = try? JSONEncoder().encode(history) {
