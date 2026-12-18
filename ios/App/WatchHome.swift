@@ -328,3 +328,279 @@ struct LatestReadingsStrip: View {
         }
     }
 }
+
+/// The weather and what's next in the calendar, as the watch's own cards show them, from what the
+/// iPhone last sent it.
+struct DayGlance: View {
+    @EnvironmentObject private var companion: Companion
+    @ObservedObject var weather: WeatherService
+    @ObservedObject var agenda: AgendaService
+
+    var body: some View {
+        VStack(spacing: 12) {
+            if weather.isOn, let now = SentWeather(weather.message) {
+                weatherCard(now)
+            }
+            if agenda.isOn, let next = SentAgenda(agenda.message), !next.upcoming.isEmpty || next.todos > 0 {
+                agendaCard(next)
+            }
+            if !weather.isOn || !agenda.isOn {
+                HStack(spacing: 10) {
+                    if !weather.isOn {
+                        Button { companion.setWeather(true) } label: { offer("Weather", symbol: "cloud.sun.fill") }
+                    }
+                    if !agenda.isOn {
+                        Button { Task { await companion.setAgenda(true) } } label: { offer("Calendar", symbol: "calendar") }
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private func offer(_ title: LocalizedStringKey, symbol: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: symbol).foregroundStyle(Elo.tint)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.subheadline.weight(.semibold))
+                Text("Show on watch").font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "plus.circle.fill").foregroundStyle(Elo.tint)
+        }
+        .padding(12)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+
+    private func weatherCard(_ now: SentWeather) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(now.place).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                    Text("\(now.temperature)°").font(.system(size: 44, weight: .semibold, design: .rounded))
+                    Text("High \(String(now.high))° • Low \(String(now.low))°").font(.footnote).foregroundStyle(.secondary)
+                }
+                Spacer()
+                VStack(alignment: .trailing, spacing: 6) {
+                    Image(systemName: SentWeather.symbol(now.code, isDay: now.isDay))
+                        .symbolRenderingMode(.multicolor)
+                        .font(.system(size: 34))
+                    Text(SentWeather.condition(now.code)).font(.subheadline.weight(.medium))
+                }
+            }
+            if !now.hours.isEmpty {
+                HStack(spacing: 0) {
+                    ForEach(now.hours, id: \.time) { hour in
+                        VStack(spacing: 5) {
+                            Text(Date(timeIntervalSince1970: TimeInterval(hour.time)).formatted(.dateTime.hour()))
+                                .font(.caption2).foregroundStyle(.secondary)
+                            Image(systemName: SentWeather.symbol(hour.code, isDay: hour.isDay))
+                                .symbolRenderingMode(.multicolor).font(.system(size: 16)).frame(height: 20)
+                            Text("\(hour.temperature)°").font(.footnote.weight(.medium))
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                }
+            }
+        }
+        .card()
+    }
+
+    private func agendaCard(_ next: SentAgenda) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(next.upcoming.prefix(3), id: \.start) { event in
+                HStack(spacing: 10) {
+                    RoundedRectangle(cornerRadius: 2).fill(Color(hex: UInt32(truncatingIfNeeded: event.color))).frame(width: 4, height: 34)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(event.title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                        Text(event.when).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                }
+            }
+            if next.upcoming.isEmpty {
+                Label("No events coming up", systemImage: "calendar").font(.subheadline).foregroundStyle(.secondary)
+            }
+            if next.todos > 0 {
+                Label(String(localized: "\(String(next.todos)) reminders"), systemImage: "checklist")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .card()
+    }
+}
+
+/// The weather message last sent to the watch, read back.
+struct SentWeather {
+    struct Hour { var time: Int, temperature: Int, code: Int, isDay: Bool }
+    var place: String, temperature: Int, code: Int, isDay: Bool, high: Int, low: Int
+    var hours: [Hour]
+
+    init?(_ message: Data?) {
+        guard let message, let json = try? JSONSerialization.jsonObject(with: message) as? [String: Any],
+              let temperature = json["temp"] as? Int else { return nil }
+        place = json["place"] as? String ?? ""
+        self.temperature = temperature
+        code = json["code"] as? Int ?? 0
+        isDay = json["day"] as? Bool ?? (json["day"] as? Int).map { $0 != 0 } ?? true
+        high = json["hi"] as? Int ?? temperature
+        low = json["lo"] as? Int ?? temperature
+        let now = Int(Date.now.timeIntervalSince1970) - 3_600
+        hours = ((json["hours"] as? [[Any]]) ?? []).compactMap { row -> Hour? in
+            guard row.count >= 4, let time = row[0] as? Int, let temp = row[1] as? Int, let code = row[2] as? Int else { return nil }
+            return Hour(time: time, temperature: temp, code: code, isDay: (row[3] as? Int ?? 1) != 0)
+        }
+        .filter { $0.time > now }
+        .prefix(6).map { $0 }
+    }
+
+    /// The WMO codes Open-Meteo gives.
+    static func symbol(_ code: Int, isDay: Bool) -> String {
+        switch code {
+        case 0: isDay ? "sun.max.fill" : "moon.stars.fill"
+        case 1, 2: isDay ? "cloud.sun.fill" : "cloud.moon.fill"
+        case 3: "cloud.fill"
+        case 45, 48: "cloud.fog.fill"
+        case 51...57: "cloud.drizzle.fill"
+        case 61...67: "cloud.rain.fill"
+        case 71...77, 85, 86: "cloud.snow.fill"
+        case 80...82: "cloud.heavyrain.fill"
+        case 95...99: "cloud.bolt.rain.fill"
+        default: "cloud.fill"
+        }
+    }
+
+    static func condition(_ code: Int) -> String {
+        switch code {
+        case 0: String(localized: "Clear")
+        case 1, 2: String(localized: "Partly Cloudy")
+        case 3: String(localized: "Cloudy")
+        case 45, 48: String(localized: "Fog")
+        case 51...57: String(localized: "Drizzle")
+        case 61...67: String(localized: "Rain")
+        case 71...77, 85, 86: String(localized: "Snow")
+        case 80...82: String(localized: "Showers")
+        case 95...99: String(localized: "Thunderstorm")
+        default: String(localized: "Cloudy")
+        }
+    }
+}
+
+/// The calendar message last sent to the watch, read back.
+struct SentAgenda {
+    struct Event {
+        var title: String, place: String, start: Int, end: Int, isAllDay: Bool, color: Int
+
+        var when: String {
+            let start = Date(timeIntervalSince1970: TimeInterval(self.start))
+            let day = Calendar.current.isDateInToday(start) ? String(localized: "Today")
+                : Calendar.current.isDateInTomorrow(start) ? String(localized: "Tomorrow")
+                : start.formatted(.dateTime.weekday(.wide))
+            let time = isAllDay ? String(localized: "All day") : start.formatted(date: .omitted, time: .shortened)
+            return [day, time, place].filter { !$0.isEmpty }.joined(separator: " • ")
+        }
+    }
+    var upcoming: [Event]
+    var todos: Int
+
+    init?(_ message: Data?) {
+        guard let message, let json = try? JSONSerialization.jsonObject(with: message) as? [String: Any] else { return nil }
+        let now = Int(Date.now.timeIntervalSince1970)
+        upcoming = ((json["events"] as? [[Any]]) ?? []).compactMap { row -> Event? in
+            guard row.count >= 6, let title = row[0] as? String, let start = row[2] as? Int, let end = row[3] as? Int else { return nil }
+            return Event(title: title, place: row[1] as? String ?? "", start: start, end: end,
+                         isAllDay: (row[4] as? Int ?? 0) != 0, color: row[5] as? Int ?? 0x5B40C3)
+        }
+        .filter { $0.end > now }
+        todos = (json["todos"] as? [Any])?.count ?? 0
+    }
+}
+
+/// Last night as the watch tracked it, through the morning after.
+struct NightCard: View {
+    @ObservedObject var readings: WatchReadings
+
+    var body: some View {
+        if let night = readings.latest[.night], night.date.timeIntervalSinceNow > -18 * 3_600 {
+            NavigationLink { ReadingHistoryView(kind: .night, readings: readings) } label: {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Label("Last Night", systemImage: "moon.zzz.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Color(hex: 0xBAAAFF))
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                    }
+                    HStack(alignment: .top, spacing: 0) {
+                        if let hours = night.value("hours") {
+                            stat(hours.formatted(.number.precision(.fractionLength(1))), unit: "h", label: String(localized: "Tracked"))
+                        }
+                        if let sdnn = night.value("sdnn") {
+                            stat("\(Int(sdnn))", unit: "ms", label: String(localized: "HRV"))
+                        }
+                        if let rate = night.value("hr") {
+                            stat("\(Int(rate))", unit: "bpm", label: String(localized: "Lowest"))
+                        }
+                        if let temp = night.value("temp") {
+                            stat(temp.formatted(.number.precision(.fractionLength(1))), unit: "°C", label: String(localized: "Wrist"))
+                        }
+                    }
+                }
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    LinearGradient(colors: [Color(hex: 0x241B4A), Color(hex: 0x161033)], startPoint: .topLeading, endPoint: .bottomTrailing),
+                    in: RoundedRectangle(cornerRadius: 20, style: .continuous)
+                )
+                .foregroundStyle(.white)
+                .environment(\.colorScheme, .dark)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func stat(_ value: String, unit: String, label: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                Text(value).font(.title3.weight(.semibold)).monospacedDigit()
+                Text(unit).font(.caption).foregroundStyle(.secondary)
+            }
+            Text(label).font(.caption).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// The watch in one row, at the top of the Watch tab: its face, name, model and storage.
+struct WatchSummary: View {
+    @EnvironmentObject private var link: WatchLink
+    @EnvironmentObject private var companion: Companion
+
+    var body: some View {
+        HStack(spacing: 14) {
+            WatchFace(
+                battery: link.watch?.battery, isCharging: link.watch?.isCharging ?? false,
+                steps: link.archive.today(.steps), goal: companion.stepGoal, isConnected: link.link == .connected
+            )
+            .frame(width: 74, height: 74)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(link.watch?.name ?? "Galaxy Watch").font(.headline)
+                Text(about).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                if let free = link.details?.freeMB, let total = link.details?.totalMB, total > 0 {
+                    ProgressView(value: Double(total - free), total: Double(total)).tint(Elo.tint)
+                    Text("\(Self.size(free)) free of \(Self.size(total))").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .padding(.vertical, 6)
+    }
+
+    private var about: String {
+        [link.details?.model, link.details?.android.map { "Android \($0)" }, link.watch?.battery.map { "\($0)%" }]
+            .compactMap { $0 }.joined(separator: " • ")
+    }
+
+    static func size(_ megabytes: Int) -> String {
+        (Int64(megabytes) * 1_048_576).formatted(.byteCount(style: .file))
+    }
+}

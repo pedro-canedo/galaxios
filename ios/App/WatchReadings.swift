@@ -219,6 +219,7 @@ final class WatchReadings: ObservableObject {
             let now = Date.now.timeIntervalSince1970
             let demo: [[String: Any]] = [
                 ["kind": "heart", "at": now - 1_800, "hr": 68],
+                ["kind": "night", "at": now - 3_000, "hours": 7.2, "sdnn": 48, "hr": 52, "temp": 34.6],
                 ["kind": "oxygen", "at": now - 7_200, "spo2": 97, "hr": 66],
                 ["kind": "hrv", "at": now - 10_800, "rmssd": 42, "sdnn": 51, "hr": 64],
                 ["kind": "ecg", "at": now - 86_400, "hr": 67],

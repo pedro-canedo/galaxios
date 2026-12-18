@@ -6,7 +6,7 @@ import UIKit
 final class AgendaService: ObservableObject {
     @Published private(set) var isOn = UserDefaults.standard.bool(forKey: "agendaOn")
     @Published private(set) var isDenied = false
-    private(set) var message: Data?
+    @Published private(set) var message: Data?
     var onUpdate: ((Data) -> Void)?
 
     private let store = EKEventStore()
@@ -22,6 +22,17 @@ final class AgendaService: ObservableObject {
             Task { @MainActor in await self?.refresh() }
         }
     }
+
+    #if DEBUG
+    func showDemo() {
+        isOn = true
+        let now = Int(Date.now.timeIntervalSince1970)
+        message = Message.agenda([
+            Message.Event(title: "Reunião de equipe", place: "Sala 2", start: now + 5_400, end: now + 9_000, isAllDay: false, color: 0x5B8DEF),
+            Message.Event(title: "Academia", place: "", start: now + 86_400, end: now + 90_000, isAllDay: false, color: 0x6CEACA),
+        ], [])
+    }
+    #endif
 
     func set(on: Bool) async {
         isOn = on

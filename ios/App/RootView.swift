@@ -72,6 +72,9 @@ struct ControlsView: View {
         NavigationStack {
             List {
                 Section {
+                    NavigationLink { WatchDetailsView() } label: { WatchSummary() }
+                }
+                Section {
                     NavigationLink { FindWatchView() } label: {
                         LabeledContent {
                             if link.place.isLeftBehind { Text("Left Behind").foregroundStyle(Elo.attention) }

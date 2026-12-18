@@ -15,6 +15,8 @@ struct HomeView: View {
                         ConnectCard()
                     }
                     QuickActions()
+                    NightCard(readings: companion.readings)
+                    DayGlance(weather: companion.weather, agenda: companion.agenda)
                     Text("On Your Watch").font(.title3.bold()).padding(.top, 6)
                     OnWatchCard(readings: companion.readings, library: companion.library)
                     LatestReadingsStrip(readings: companion.readings)

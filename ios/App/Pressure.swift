@@ -67,6 +67,25 @@ final class PressureLog: ObservableObject {
     func add(_ session: PressureSession) {
         sessions.insert(session, at: 0)
         save()
+        remindNext()
+    }
+
+    /// A notification when the next calibration starts to count, which the watch shows too. Not
+    /// at night: then the morning after, at eight.
+    private func remindNext() {
+        Alerts.cancel(Alerts.pressure)
+        guard !isEnough, let next = nextCounts else { return }
+        var at = next
+        let hour = Calendar.current.component(.hour, from: at)
+        if hour >= 22 || hour < 8 {
+            let morning = Calendar.current.date(bySettingHour: 8, minute: 0, second: 0, of: at) ?? at
+            at = morning > at ? morning : Calendar.current.date(byAdding: .day, value: 1, to: morning) ?? at
+        }
+        Alerts.show(
+            Alerts.pressure, title: String(localized: "Blood Pressure Calibration"),
+            text: String(localized: "The next one counts now: measure with your arm cuff and the watch, at rest."),
+            after: max(at.timeIntervalSinceNow, 1)
+        )
     }
 
     func remove(at offsets: IndexSet) {

@@ -9,7 +9,7 @@ final class WeatherService: NSObject, ObservableObject {
 
     @Published private(set) var isOn = UserDefaults.standard.bool(forKey: "weatherOn")
     @Published private(set) var problem: Problem?
-    private(set) var message: Data? = UserDefaults.standard.data(forKey: "weatherMessage")
+    @Published private(set) var message: Data? = UserDefaults.standard.data(forKey: "weatherMessage")
     private var updatedAt = UserDefaults.standard.object(forKey: "weatherAt") as? Date ?? .distantPast
     var onUpdate: ((Data) -> Void)?
 
@@ -21,6 +21,17 @@ final class WeatherService: NSObject, ObservableObject {
         locations.delegate = self
         locations.desiredAccuracy = kCLLocationAccuracyKilometer
     }
+
+    #if DEBUG
+    func showDemo() {
+        isOn = true
+        let now = Int(Date.now.timeIntervalSince1970) / 3_600 * 3_600
+        message = Message.json("weather", [
+            "place": "Goiânia", "temp": 27, "code": 2, "day": true, "hi": 31, "lo": 21,
+            "hours": (1...6).map { [now + $0 * 3_600, 27 + ($0 % 3), $0 > 4 ? 61 : 2, 1] },
+        ])
+    }
+    #endif
 
     func set(on: Bool) {
         isOn = on
