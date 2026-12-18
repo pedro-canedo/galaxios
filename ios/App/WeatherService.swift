@@ -32,7 +32,7 @@ final class WeatherService: NSObject, ObservableObject {
         var days: [[Int]] = []
         for day in 0...6 { days.append([now + day * 86_400, codes[day], 29 + day % 3, 19 + day % 2]) }
         let values: [String: Any] = [
-            "place": "Goiânia", "temp": 27, "code": 2, "day": true, "hi": 31, "lo": 21, "hours": hours, "days": days,
+            "place": "Cidade Exemplo", "temp": 27, "code": 2, "day": true, "hi": 31, "lo": 21, "hours": hours, "days": days,
         ]
         message = Message.json("weather", values)
     }
