@@ -14,7 +14,8 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-15
+    # The arm64 Macs were full for hours on 18/12/2026; the Intel ones build the same
+    runs-on: macos-15-intel
     timeout-minutes: 45
     defaults:
       run:
