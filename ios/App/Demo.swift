@@ -22,6 +22,18 @@ enum Demo {
         case "heart": AnyView(NavigationStack { MetricView(metric: .heartRate) })
         case "details": AnyView(NavigationStack { WatchDetailsView() })
         case "measure": AnyView(NavigationStack { MeasureView(readings: Companion.shared.readings) })
+        case "today": AnyView(NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    DayGlance(weather: Companion.shared.weather, agenda: Companion.shared.agenda)
+                    OnWatchCard(readings: Companion.shared.readings, library: Companion.shared.library)
+                    LatestReadingsStrip(readings: Companion.shared.readings)
+                }
+                .padding(.horizontal)
+            }
+            .background(Color(.systemGroupedBackground))
+            .navigationTitle("Today")
+        })
         case "pressure": AnyView(NavigationStack { PressureView(readings: Companion.shared.readings) })
         case "measuring": AnyView(MeasuringSheet(readings: Companion.shared.readings, kind: .heart))
         case "workouts": AnyView(WorkoutsView())

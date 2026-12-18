@@ -66,11 +66,11 @@ jobs:
             case $2 in workouts|workout|routes) sleep 15;; *) sleep 6;; esac
             xcrun simctl io "$SIM" screenshot "$RUNNER_TEMP/screens/$1-$2-$3.png"
           }
-          for screen in welcome permissions connect home trends measure measuring pressure steps heart details workouts workout graphs \
+          for screen in welcome permissions connect home today trends measure measuring pressure steps heart details workouts workout graphs \
             records routes watch settings find alerts goals display alarms health share data about widget; do
             shoot pt-BR $screen dark
           done
-          for screen in welcome home watch workouts trends; do shoot pt-BR $screen light; done
+          for screen in welcome home today watch workouts trends; do shoot pt-BR $screen light; done
           for screen in home watch; do shoot en $screen dark; done
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
