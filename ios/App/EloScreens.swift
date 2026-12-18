@@ -641,7 +641,7 @@ struct ShareView: View {
             .padding(.bottom, 24)
         }
         .background(Color(.systemGroupedBackground))
-        .navigationTitle("Share with Watch")
+        .navigationTitle("Share")
     }
 }
 

@@ -22,7 +22,7 @@
 "Summary" = "Resumo";
 "Apple Health" = "Apple Saúde";
 "Share with Watch" = "Compartilhar com o relógio";
-"Clipboard" = "Área de transferência";
+"Clipboard" = "Texto copiado";
 "Photo" = "Foto";
 "File" = "Arquivo";
 "Measured with Samsung's sensors by Elo Health on the watch, and saved to Health, except skin temperature and sweat loss, which Health has no place for, and ECGs, which it takes only from Apple Watch: those are PDFs in Files › Elo › ECG. Stress is Elo's own estimate from heart rate variability. For fitness, not for medical use." = "Medido com os sensores da Samsung pelo Elo Saúde no relógio e salvo no Saúde, exceto temperatura da pele e perda de suor, que o Saúde não guarda, e ECGs, que ele só aceita do Apple Watch: esses ficam como PDF em Arquivos › Elo › ECG. O estresse é uma estimativa do Elo a partir da variabilidade cardíaca. Para bem-estar, não para uso médico.";
@@ -388,3 +388,7 @@
 "%@ in" = "%@ em";
 "Heart Rate Variability" = "Variabilidade da frequência cardíaca";
 "Body Fat" = "Gordura corporal";
+"Alarm Time" = "Horário";
+"Add to Watch" = "Adicionar ao relógio";
+"Added" = "Adicionado";
+"Share" = "Compartilhar";

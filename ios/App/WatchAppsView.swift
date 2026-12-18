@@ -158,7 +158,7 @@ struct WatchAlarmsView: View {
                 Button("Show Alarms on Watch", systemImage: "alarm") { link.send(Message.json("alarms", [:])) }
             }
             Section {
-                DatePicker("Time", selection: $time, displayedComponents: .hourAndMinute)
+                DatePicker("Alarm Time", selection: $time, displayedComponents: .hourAndMinute)
                 TextField("Label", text: $label)
                 HStack {
                     ForEach(1...7, id: \.self) { day in
@@ -171,7 +171,7 @@ struct WatchAlarmsView: View {
                         .frame(maxWidth: .infinity)
                     }
                 }
-                Button(sent ? "Added" : "Add to Watch") {
+                Button(sent ? String(localized: "Added") : String(localized: "Add to Watch")) {
                     let parts = Calendar.current.dateComponents([.hour, .minute], from: time)
                     sent = link.send(Message.json("alarm", [
                         "h": parts.hour ?? 7, "m": parts.minute ?? 0, "label": label, "days": days.sorted()

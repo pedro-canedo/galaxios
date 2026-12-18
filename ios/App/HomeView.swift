@@ -340,6 +340,23 @@ private struct HealthCard: View {
     }
 }
 
+/// A symbol over one short word, the same size in each of the three buttons.
+private struct ShareButtonLabel: View {
+    let title: String
+    let symbol: String
+
+    var body: some View {
+        VStack(spacing: 6) {
+            Image(systemName: symbol).font(.title3)
+            Text(LocalizedStringKey(title))
+                .font(.footnote.weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity, minHeight: 52)
+    }
+}
+
 /// Sends the clipboard or a photo to the watch.
 struct ShareCard: View {
     @EnvironmentObject private var link: WatchLink
@@ -358,15 +375,15 @@ struct ShareCard: View {
                     }
                     report { try Sharing.send(text: text) } done: { String(localized: "Copied to the watch's clipboard.") }
                 } label: {
-                    Label("Clipboard", systemImage: "doc.on.clipboard").frame(maxWidth: .infinity)
+                    ShareButtonLabel(title: "Clipboard", symbol: "doc.on.clipboard")
                 }
                 PhotosPicker(selection: $photo, matching: .images) {
-                    Label("Photo", systemImage: "photo").frame(maxWidth: .infinity)
+                    ShareButtonLabel(title: "Photo", symbol: "photo")
                 }
                 Button {
                     picksFile = true
                 } label: {
-                    Label("File", systemImage: "doc").frame(maxWidth: .infinity)
+                    ShareButtonLabel(title: "File", symbol: "doc")
                 }
             }
             .buttonStyle(.bordered)
