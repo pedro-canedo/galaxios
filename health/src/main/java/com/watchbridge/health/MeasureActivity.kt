@@ -125,7 +125,11 @@ class MeasureActivity : ComponentActivity() {
                         }
                     }
                     composable("measure/{kind}") { entry ->
-                        val kind = Kind.valueOf(entry.arguments?.getString("kind") ?: Kind.HEART.name)
+                        // Opened with a route as the start, the kind doesn't come through as an
+                        // argument: it is the one the iPhone asked for
+                        val kind = entry.arguments?.getString("kind")
+                            ?.let { name -> Kind.entries.firstOrNull { it.name == name } }
+                            ?: asked ?: Kind.HEART
                         Measure(
                             kind, sensors, profile(this@MeasureActivity), fromPhone = kind == asked,
                             onReading = ::deliver, onClose = { close() },
@@ -174,6 +178,7 @@ class MeasureActivity : ComponentActivity() {
         minutes = intent.getIntExtra(EXTRA_MINUTES, 0)
         asked = intent.getStringExtra(EXTRA_KIND)
             ?.let { name -> Kind.entries.firstOrNull { it.name.equals(name, true) && it.onDemand } }
+        android.util.Log.i("GalaxiosHealth", "Opened for ${intent.getStringExtra(EXTRA_KIND)}: $asked")
         asked?.let { Galaxios.opened(this, it) }
     }
 

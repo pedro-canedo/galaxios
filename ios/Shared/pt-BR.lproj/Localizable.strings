@@ -404,14 +404,14 @@
 "Calibrated with your own arm cuff. No value is shown until it has proved itself." = "Calibrada com o seu medidor de braço. Nenhum valor aparece antes de ela se provar.";
 "Calibration" = "Calibração";
 "Elo learns how your pulse relates to your pressure, from your own cuff. Until it has proved itself against the cuff, it shows no pressure at all." = "O Elo aprende, com o seu medidor de braço, como o seu pulso se relaciona com a sua pressão. Enquanto não se provar contra o medidor, ele não mostra pressão nenhuma.";
-"At rest" = "Em repouso";
-"After effort" = "Depois de esforço";
 "Systolic (the top number)" = "Sistólica (o número de cima)";
 "Diastolic (the bottom number)" = "Diastólica (o número de baixo)";
 "Measure on the Watch" = "Medir no relógio";
 "New Calibration" = "Nova calibração";
-"Sit for five minutes, measure with the cuff on the arm without the watch, type in what it says, then measure on the watch straight away. For after effort, climb stairs or walk briskly for two or three minutes first, and measure both as soon as you sit." = "Fique sentado por cinco minutos, meça com o medidor no braço sem o relógio, digite os valores e meça no relógio logo em seguida. Para “depois de esforço”, suba escadas ou caminhe rápido por dois ou três minutos antes, e meça os dois assim que sentar.";
 "Calibrations" = "Calibrações";
 "Kept only on this iPhone, never in Health. An estimate from the watch is not a medical measurement: for decisions about your health, use the cuff." = "Fica só neste iPhone, nunca no Saúde. Uma estimativa do relógio não é uma medição médica: para decisões sobre a sua saúde, use o medidor de braço.";
 "%@ of %@" = "%1$@ de %2$@";
 "Pulse arrival, for the calibration" = "Chegada do pulso, para a calibração";
+"Cuff variation" = "Variação no medidor";
+"Sit for five minutes, measure with the cuff on the arm without the watch, type in what it says, then measure on the watch straight away. Spread them out: morning, afternoon and evening, over a few days, at least two hours apart." = "Fique sentado por cinco minutos, meça com o medidor no braço sem o relógio, digite os valores e meça no relógio logo em seguida. Espalhe as calibrações: manhã, tarde e noite, ao longo de alguns dias, com pelo menos duas horas entre elas.";
+"The next one counts from %@." = "A próxima conta a partir das %@.";

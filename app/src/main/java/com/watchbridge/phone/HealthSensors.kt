@@ -98,6 +98,7 @@ object HealthSensors {
      * to tap. Returns false without Galaxios Health.
      */
     fun startFromPhone(context: Context, kind: String, minutes: Int = 0): Boolean {
+        Log.i(TAG, "The iPhone asked for $kind")
         if (!isInstalled(context) || kind !in kinds) return false
         val askedAt = System.currentTimeMillis()
         // Allowed to show over other apps (install-watch.ps1 grants it), Elo may open it straight
