@@ -447,3 +447,14 @@
 "Lowest" = "Mais baixo";
 "Wrist" = "Pulso";
 "%@ free of %@" = "%@ livres de %@";
+"Low stress" = "Estresse baixo";
+"Medium stress" = "Estresse médio";
+"High stress" = "Estresse alto";
+"%@ body fat" = "%@ de gordura";
+"Recorded" = "Gravado";
+"HRV %@ ms" = "VFC %@ ms";
+"muscle %@" = "músculo %@";
+"water %@ l" = "água %@ l";
+"%@ after" = "%@ depois";
+"lowest %@ bpm" = "mínimo %@ bpm";
+"wrist %@" = "pulso %@";

@@ -100,6 +100,16 @@ struct WatchReading: Identifiable, Codable, Equatable {
         return rmssd >= 40 ? "Low" : rmssd >= 20 ? "Medium" : "High"
     }
 
+    /// [stress], in words.
+    var stressText: String? {
+        switch stress {
+        case "Low": String(localized: "Low stress")
+        case "Medium": String(localized: "Medium stress")
+        case "High": String(localized: "High stress")
+        default: nil
+        }
+    }
+
     /// For charts: the number the headline shows.
     var number: Double? {
         switch kind {
@@ -131,11 +141,11 @@ struct WatchReading: Identifiable, Codable, Equatable {
         case .heart: "\(Int(value("hr") ?? 0)) bpm"
         case .oxygen: "\(Int(value("spo2") ?? 0))%"
         case .skin: Self.celsius(value("temp") ?? 0)
-        case .hrv: "\(stress ?? "–") stress"
-        case .body: (value("fat") ?? 0).formatted(.number.precision(.fractionLength(1))) + "% body fat"
-        case .ecg: value("hr").map { "\(Int($0)) bpm" } ?? "Recorded"
+        case .hrv: stressText ?? "–"
+        case .body: String(localized: "\(((value("fat") ?? 0) / 100).formatted(.percent.precision(.fractionLength(1)))) body fat")
+        case .ecg: value("hr").map { "\(Int($0)) bpm" } ?? String(localized: "Recorded")
         case .breathe: "\(Int(value("minutes") ?? 1)) min"
-        case .night: value("sdnn").map { "HRV \(Int($0)) ms" } ?? value("temp").map(Self.celsius) ?? "–"
+        case .night: value("sdnn").map { String(localized: "HRV \(String(Int($0))) ms") } ?? value("temp").map(Self.celsius) ?? "–"
         case .sweat: "\(Int(value("ml") ?? 0)) ml"
         case .pressure: "\(Int(value("pat") ?? 0)) ms"
         }
@@ -144,16 +154,16 @@ struct WatchReading: Identifiable, Codable, Equatable {
     var detail: String? {
         switch kind {
         case .oxygen: value("hr").map { "\(Int($0)) bpm" }
-        case .hrv: value("sdnn").map { "HRV \(Int($0)) ms" + (value("hr").map { ", \(Int($0)) bpm" } ?? "") }
+        case .hrv: value("sdnn").map { String(localized: "HRV \(String(Int($0))) ms") + (value("hr").map { ", \(Int($0)) bpm" } ?? "") }
         case .body:
-            [value("muscle").map { "muscle " + Self.kilos($0) }, value("water").map { "water \(Int($0)) l" }]
+            [value("muscle").map { String(localized: "muscle \(Self.kilos($0))") }, value("water").map { String(localized: "water \(String(Int($0))) l") }]
                 .compactMap { $0 }.joined(separator: ", ").nilIfEmpty
         case .ecg: String(localized: "30 seconds, one lead")
         case .breathe:
-            [value("hr").map { "\(Int($0)) bpm" }, stress.map { "\($0) stress after" }]
+            [value("hr").map { "\(Int($0)) bpm" }, stressText.map { String(localized: "\($0) after") }]
                 .compactMap { $0 }.joined(separator: ", ").nilIfEmpty
         case .night:
-            [value("hr").map { "lowest \(Int($0)) bpm" }, value("sdnn") != nil ? value("temp").map { "wrist " + Self.celsius($0) } : nil,
+            [value("hr").map { String(localized: "lowest \(String(Int($0))) bpm") }, value("sdnn") != nil ? value("temp").map { String(localized: "wrist \(Self.celsius($0))") } : nil,
              value("hours").map { $0.formatted(.number.precision(.fractionLength(1))) + " h" }]
                 .compactMap { $0 }.joined(separator: ", ").nilIfEmpty
         case .sweat: String(localized: "during your run")

@@ -38,6 +38,7 @@ struct MeasureView: View {
                 Text("Measured with Samsung's sensors by Elo Health on the watch, and saved to Health, except skin temperature and sweat loss, which Health has no place for, and ECGs, which it takes only from Apple Watch: those are PDFs in Files › Elo › ECG. Stress is Elo's own estimate from heart rate variability. For fitness, not for medical use.")
             }
         }
+        .listSectionSpacing(.compact)
         .navigationTitle("Measurements")
         .sheet(item: $measuring, onDismiss: {
             // Closed here (Done, Cancel or a swipe), unless the watch closed it first
