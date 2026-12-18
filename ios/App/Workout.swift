@@ -10,16 +10,16 @@ enum Sport: UInt8, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .run: "Outdoor Run"
-        case .walk: "Outdoor Walk"
-        case .ride: "Outdoor Cycle"
-        case .hike: "Hiking"
-        case .treadmill: "Indoor Run"
-        case .spin: "Indoor Cycle"
-        case .strength: "Strength"
-        case .hiit: "HIIT"
-        case .yoga: "Yoga"
-        case .other: "Workout"
+        case .run: String(localized: "Outdoor Run")
+        case .walk: String(localized: "Outdoor Walk")
+        case .ride: String(localized: "Outdoor Cycle")
+        case .hike: String(localized: "Hiking")
+        case .treadmill: String(localized: "Indoor Run")
+        case .spin: String(localized: "Indoor Cycle")
+        case .strength: String(localized: "Strength")
+        case .hiit: String(localized: "HIIT")
+        case .yoga: String(localized: "Yoga")
+        case .other: String(localized: "Workout")
         }
     }
 
@@ -51,11 +51,8 @@ enum Sport: UInt8, CaseIterable, Identifiable {
 
     var color: Color {
         switch self {
-        case .run, .treadmill: .orange
-        case .walk, .hike: .green
-        case .ride, .spin: .blue
-        case .yoga: .indigo
-        default: .pink
+        // Every sport in Elo's tint, as on the watch
+        default: Elo.tint
         }
     }
 
@@ -166,13 +163,16 @@ extension Workout {
     /// "Morning Run", like the name Strava would give it.
     var defaultName: String {
         let part = switch Calendar.current.component(.hour, from: startDate) {
-        case 4..<11: "Morning"
-        case 11..<14: "Lunch"
-        case 14..<18: "Afternoon"
-        case 18..<22: "Evening"
-        default: "Night"
+        case 4..<11: String(localized: "Morning")
+        case 11..<14: String(localized: "Lunch")
+        case 14..<18: String(localized: "Afternoon")
+        case 18..<22: String(localized: "Evening")
+        default: String(localized: "Night")
         }
-        return "\(part) \(sport.noun)"
+        // The noun stays English in GPX files; here it is in the user's language, and the
+        // order of the two words is the translation's ("Corrida da manhã")
+        let noun = NSLocalizedString(sport.noun, comment: "As in Morning Run")
+        return String(format: NSLocalizedString("%1$@ %2$@", comment: "Morning Run"), part, noun)
     }
 
     var heartRates: [Int] { points.map(\.heartRate).filter { $0 > 0 } }
@@ -297,7 +297,7 @@ extension Workout {
 
 enum HeartZone {
     static let names = ["Warm Up", "Easy", "Aerobic", "Threshold", "Maximum"]
-    static let colors: [Color] = [.blue, .teal, .green, .orange, .red]
+    static let colors: [Color] = [Color(hex: 0x8E8AA3), Elo.tint, Elo.confirm, Color(hex: 0xFFC27A), Elo.attention]
     private static let limits = [0.6, 0.7, 0.8, 0.9]
 
     static func index(of heartRate: Int, max: Int) -> Int {

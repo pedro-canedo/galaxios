@@ -41,16 +41,16 @@ private struct WorkoutFeed: View {
                 } else {
                     LazyVStack(alignment: .leading, spacing: 16) {
                         Picker("Sport", selection: $sport) {
-                            ForEach(SportGroup.allCases) { Text($0.rawValue).tag($0) }
+                            ForEach(SportGroup.allCases) { Text(LocalizedStringKey($0.rawValue)).tag($0) }
                         }
                         .pickerStyle(.segmented)
                         WeeklyCard(workouts: shown)
                         HStack(spacing: 12) {
                             NavigationLink { RecordsView(library: library) } label: {
-                                ShortcutCard(title: "Records", symbol: "trophy.fill", color: .yellow)
+                                ShortcutCard(title: "Records", symbol: "trophy.fill", color: Elo.tint)
                             }
                             NavigationLink { HeatmapView(workouts: library.workouts) } label: {
-                                ShortcutCard(title: "All Routes", symbol: "map.fill", color: .green)
+                                ShortcutCard(title: "All Routes", symbol: "map.fill", color: Elo.confirm)
                             }
                         }
                         .buttonStyle(.plain)
@@ -81,7 +81,7 @@ private struct ShortcutCard: View {
     var body: some View {
         HStack {
             Image(systemName: symbol).foregroundStyle(color)
-            Text(title).font(.headline)
+            Text(LocalizedStringKey(title)).font(.headline)
             Spacer(minLength: 0)
             Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
         }
@@ -107,7 +107,7 @@ private struct WeeklyCard: View {
                 let streak = Training.streak(workouts)
                 if streak > 1 {
                     Label("\(streak) weeks", systemImage: "flame.fill")
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(.orange)
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(Elo.attention)
                 }
             }
             HStack(spacing: 24) {
@@ -124,7 +124,7 @@ private struct WeeklyCard: View {
                     ),
                     width: .ratio(0.62)
                 )
-                .foregroundStyle(Color.orange.opacity(week.start == shown.start ? 1 : 0.4))
+                .foregroundStyle(Elo.tint.opacity(week.start == shown.start ? 1 : 0.4))
                 .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
             }
             .chartXSelection(value: $touched)
@@ -174,7 +174,7 @@ struct Stat: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(LocalizedStringKey(title)).font(.caption).foregroundStyle(.secondary)
             HStack(alignment: .firstTextBaseline, spacing: 2) {
                 Text(value).font(.system(.title2, design: .rounded, weight: .semibold)).monospacedDigit()
                 if let unit { Text(unit).font(.caption.weight(.medium)).foregroundStyle(.secondary) }

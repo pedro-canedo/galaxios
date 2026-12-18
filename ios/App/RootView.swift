@@ -56,27 +56,27 @@ struct ControlsView: View {
                     } label: {
                         IconLabel(
                             companion.isWatchRinging ? "Stop Sound" : "Find My Watch",
-                            symbol: "applewatch.radiowaves.left.and.right", color: .green
+                            symbol: "applewatch.radiowaves.left.and.right", color: Elo.confirm
                         )
                     }
                     Toggle(isOn: doNotDisturb) {
-                        IconLabel("Do Not Disturb on Watch", symbol: "moon.fill", color: .indigo)
+                        IconLabel("Do Not Disturb on Watch", symbol: "moon.fill", color: Elo.tint)
                     }
                     .disabled(!companion.canSetDoNotDisturb)
                     Button { companion.showsCamera = true } label: {
                         IconLabel("Camera for Watch", symbol: "camera.fill", color: .gray)
                     }
                     NavigationLink { WatchDisplayView() } label: {
-                        IconLabel("Display & Sound", symbol: "sun.max.fill", color: .blue)
+                        IconLabel("Display & Sound", symbol: "sun.max.fill", color: Elo.tint)
                     }
                     NavigationLink { WatchAlarmsView() } label: {
-                        IconLabel("Alarms on Watch", symbol: "alarm.fill", color: .orange)
+                        IconLabel("Alarms on Watch", symbol: "alarm.fill", color: Elo.attention)
                     }
                     NavigationLink { WatchAppsView(apps: companion.watchApps) } label: {
                         IconLabel("Apps on Watch", symbol: "square.grid.2x2.fill", color: .gray)
                     }
                     NavigationLink { MusicToWatchView(music: companion.music) } label: {
-                        IconLabel("Music to Watch", symbol: "music.note", color: .red)
+                        IconLabel("Music to Watch", symbol: "music.note", color: Elo.attention)
                     }
                 } footer: { Text(controlsNote) }
                 .disabled(!link.canTalk)
@@ -84,9 +84,9 @@ struct ControlsView: View {
                 Section {
                     NavigationLink { WatchPlaceView(place: link.place) } label: {
                         LabeledContent {
-                            if link.place.isLeftBehind { Text("Left Behind").foregroundStyle(.orange) }
+                            if link.place.isLeftBehind { Text("Left Behind").foregroundStyle(Elo.attention) }
                         } label: {
-                            IconLabel("Where You Left It", symbol: "mappin.and.ellipse", color: .orange)
+                            IconLabel("Where You Left It", symbol: "mappin.and.ellipse", color: Elo.attention)
                         }
                     }
                 }
@@ -102,7 +102,7 @@ struct ControlsView: View {
 
                 Section {
                     NavigationLink { ShortcutsEditor(shortcuts: companion.shortcuts) } label: {
-                        IconLabel("Shortcuts on Watch", symbol: "bolt.fill", color: .purple)
+                        IconLabel("Shortcuts on Watch", symbol: "bolt.fill", color: Elo.tint)
                     }
                 } footer: {
                     Text("Run your shortcuts from the watch.")
@@ -120,10 +120,10 @@ struct ControlsView: View {
 
                 Section {
                     Toggle(isOn: $companion.batteryAlerts) {
-                        IconLabel("Watch Battery", symbol: "battery.25percent", color: .green)
+                        IconLabel("Watch Battery", symbol: "battery.25percent", color: Elo.confirm)
                     }
                     Toggle(isOn: $companion.goalAlerts) {
-                        IconLabel("Step Goal", symbol: "figure.walk", color: .pink)
+                        IconLabel("Step Goal", symbol: "figure.walk", color: Elo.attention)
                     }
                     if !alertsAllowed {
                         Button("Allow Notifications") {
@@ -145,7 +145,7 @@ struct ControlsView: View {
 
                 Section {
                     Stepper(value: $companion.maxHeartRate, in: 140...220) {
-                        LabeledContent("Maximum Heart Rate", value: "\(companion.maxHeartRate) BPM")
+                        LabeledContent("Maximum Heart Rate", value: "\(companion.maxHeartRate) bpm")
                     }
                 } header: {
                     Text("Heart Rate Zones")
@@ -155,7 +155,7 @@ struct ControlsView: View {
 
                 Section {
                     NavigationLink { WatchDetailsView() } label: {
-                        IconLabel("About \(link.watch?.name ?? "Your Watch")", symbol: "info", color: .blue)
+                        IconLabel(String(localized: "About \(link.watch?.name ?? String(localized: "Your Watch"))"), symbol: "info", color: Elo.tint)
                     }
                     ExportRow()
                 } footer: {
@@ -175,9 +175,9 @@ struct ControlsView: View {
         if link.link != .connected { return "Your watch isn't connected right now." }
         if !link.canTalk { return "Update Elo on your watch to use these." }
         if !companion.canSetDoNotDisturb {
-            return "For Do Not Disturb, run install-watch.ps1 again, or allow Elo under Do Not Disturb access on the watch."
+            return String(localized: "For Do Not Disturb, run install-watch.ps1 again, or allow Elo under Do Not Disturb access on the watch.")
         }
-        return "To silence the watch with your iPhone, add the Galaxy Watch filter to a Focus in Settings."
+        return String(localized: "To silence the watch with your iPhone, add the Galaxy Watch filter to a Focus in Settings.")
     }
 }
 
@@ -209,16 +209,16 @@ private struct WeatherRow: View {
 
     var body: some View {
         Toggle(isOn: Binding(get: { weather.isOn }, set: { companion.setWeather($0) })) {
-            IconLabel("Weather", symbol: "cloud.sun.fill", color: .blue)
+            IconLabel("Weather", symbol: "cloud.sun.fill", color: Elo.tint)
             if let note { Text(note).font(.footnote).foregroundStyle(.secondary) }
         }
     }
 
     private var note: String? {
         switch weather.problem {
-        case .notAllowed: "Allow location for Elo in Settings."
-        case .noLocation: "Your location isn't known yet."
-        case .noConnection: "The forecast couldn't be loaded."
+        case .notAllowed: String(localized: "Allow location for Elo in Settings.")
+        case .noLocation: String(localized: "Your location isn't known yet.")
+        case .noConnection: String(localized: "The forecast couldn't be loaded.")
         case nil: nil
         }
     }
@@ -230,7 +230,7 @@ private struct AgendaRow: View {
 
     var body: some View {
         Toggle(isOn: Binding(get: { agenda.isOn }, set: { on in Task { await companion.setAgenda(on) } })) {
-            IconLabel("Calendar and Reminders", symbol: "calendar", color: .red)
+            IconLabel("Calendar and Reminders", symbol: "calendar", color: Elo.attention)
             if agenda.isDenied {
                 Text("Allow calendars for Elo in Settings.").font(.footnote).foregroundStyle(.secondary)
             }
@@ -245,10 +245,10 @@ private struct FaithSection: View {
     var body: some View {
         Section {
             Toggle(isOn: Binding(get: { faith.settings.verseOn }, set: { faith.setVerse($0) })) {
-                IconLabel("Verse of the Day", symbol: "book.closed.fill", color: .teal)
+                IconLabel("Verse of the Day", symbol: "book.closed.fill", color: Elo.tint)
             }
             Toggle(isOn: Binding(get: { faith.settings.prayersOn }, set: { faith.setPrayers($0) })) {
-                IconLabel("Prayer Times", symbol: "moon.stars.fill", color: .indigo)
+                IconLabel("Prayer Times", symbol: "moon.stars.fill", color: Elo.tint)
                 if faith.locationDenied {
                     Text("Allow location for Elo in Settings.").font(.footnote).foregroundStyle(.secondary)
                 }

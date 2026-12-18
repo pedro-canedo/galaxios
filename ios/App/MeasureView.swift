@@ -11,7 +11,7 @@ struct MeasureView: View {
     var body: some View {
         List {
             if let problem = readings.problem {
-                Section { Label(problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange) }
+                Section { Label(problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Elo.attention) }
             }
             ForEach(WatchReading.Kind.allCases.filter(\.isMeasured)) { kind in
                 Section {
@@ -166,7 +166,7 @@ struct ReadingHistoryView: View {
                 Section("Wrist Temperature, Last Night") {
                     Chart(temps.filter { $0.count >= 2 }, id: \.[0]) { row in
                         LineMark(x: .value("Time", Date(timeIntervalSince1970: row[0])), y: .value("°C", row[1]))
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(Elo.attention)
                             .interpolationMethod(.monotone)
                     }
                     .chartYScale(domain: .automatic(includesZero: false))
@@ -204,15 +204,15 @@ struct ReadingHistoryView: View {
 extension WatchReading.Kind {
     var color: Color {
         switch self {
-        case .heart: .red
-        case .oxygen: .teal
-        case .skin: .orange
-        case .hrv: .indigo
-        case .body: .green
-        case .ecg: .pink
-        case .breathe: .cyan
-        case .night: .indigo
-        case .sweat: .orange
+        case .heart: Elo.attention
+        case .oxygen: Elo.tint
+        case .skin: Elo.tint
+        case .hrv: Elo.tint
+        case .body: Elo.tint
+        case .ecg: Elo.attention
+        case .breathe: Elo.confirm
+        case .night: Elo.tint
+        case .sweat: Elo.tint
         }
     }
 }

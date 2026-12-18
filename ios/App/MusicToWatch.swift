@@ -209,9 +209,9 @@ struct MusicToWatchView: View {
                     }
                 case .finished(let count):
                     Label("\(count) song\(count == 1 ? "" : "s") on your watch", systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
+                        .foregroundStyle(Elo.confirm)
                 case .failed(let problem):
-                    Label(problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    Label(problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Elo.attention)
                 }
                 if music.isBusy {
                     Button("Stop", role: .destructive) { music.stop() }

@@ -25,7 +25,7 @@ struct BatteryRing: View {
 
     var color: Color {
         guard let battery else { return .secondary }
-        return battery <= 20 && !isCharging ? .red : .green
+        return battery <= 20 && !isCharging ? Elo.attention : Elo.confirm
     }
 
     var body: some View {
@@ -64,8 +64,8 @@ struct BatteryRing: View {
 }
 
 extension Color {
-    /// The move ring of the Fitness app, also on the watch.
-    static let move = Color(red: 1, green: 0.216, blue: 0.373)
+    /// Progress toward a goal, in Elo's tint, as the arc on the watch.
+    static let move = Elo.tint
 }
 
 /// How much of something is done, with room for a symbol inside.

@@ -12,15 +12,15 @@ struct WatchReading: Identifiable, Codable, Equatable {
 
         var title: String {
             switch self {
-            case .heart: "Heart Rate"
-            case .oxygen: "Blood Oxygen"
-            case .skin: "Skin Temperature"
-            case .hrv: "Stress and HRV"
-            case .body: "Body Composition"
-            case .ecg: "ECG"
-            case .breathe: "Breathe"
-            case .night: "Overnight"
-            case .sweat: "Sweat Loss"
+            case .heart: String(localized: "Heart Rate")
+            case .oxygen: String(localized: "Blood Oxygen")
+            case .skin: String(localized: "Skin Temperature")
+            case .hrv: String(localized: "Stress and HRV")
+            case .body: String(localized: "Body Composition")
+            case .ecg: String(localized: "ECG")
+            case .breathe: String(localized: "Breathe")
+            case .night: String(localized: "Overnight")
+            case .sweat: String(localized: "Sweat Loss")
             }
         }
 
@@ -41,15 +41,15 @@ struct WatchReading: Identifiable, Codable, Equatable {
         /// What to do on the watch while it measures.
         var how: String {
             switch self {
-            case .heart: "Keep still until it finds your pulse, about 20 seconds."
-            case .oxygen: "Rest your arm on a table and keep still for 30 seconds."
-            case .skin: "Wear the watch snugly for a few seconds."
-            case .hrv: "Sit still and breathe normally. It measures for a minute once it finds your pulse."
-            case .body: "Touch the watch's two keys with your middle and ring fingers, arms away from your body."
-            case .ecg: "Rest your arm on a table and a fingertip of the other hand on the top key for 30 seconds."
-            case .breathe: "Breathe in as the circle grows, and out as it shrinks."
-            case .night: "Measured while you sleep."
-            case .sweat: "Estimated during runs the watch records."
+            case .heart: String(localized: "Keep still until it finds your pulse, about 20 seconds.")
+            case .oxygen: String(localized: "Rest your arm on a table and keep still for 30 seconds.")
+            case .skin: String(localized: "Wear the watch snugly for a few seconds.")
+            case .hrv: String(localized: "Sit still and breathe normally. It measures for a minute once it finds your pulse.")
+            case .body: String(localized: "Touch the watch's two keys with your middle and ring fingers, arms away from your body.")
+            case .ecg: String(localized: "Rest your arm on a table and a fingertip of the other hand on the top key for 30 seconds.")
+            case .breathe: String(localized: "Breathe in as the circle grows, and out as it shrinks.")
+            case .night: String(localized: "Measured while you sleep.")
+            case .sweat: String(localized: "Estimated during runs the watch records.")
             }
         }
     }
@@ -142,7 +142,7 @@ struct WatchReading: Identifiable, Codable, Equatable {
         case .body:
             [value("muscle").map { "muscle " + Self.kilos($0) }, value("water").map { "water \(Int($0)) l" }]
                 .compactMap { $0 }.joined(separator: ", ").nilIfEmpty
-        case .ecg: "30 seconds, one lead"
+        case .ecg: String(localized: "30 seconds, one lead")
         case .breathe:
             [value("hr").map { "\(Int($0)) bpm" }, stress.map { "\($0) stress after" }]
                 .compactMap { $0 }.joined(separator: ", ").nilIfEmpty
@@ -150,7 +150,7 @@ struct WatchReading: Identifiable, Codable, Equatable {
             [value("hr").map { "lowest \(Int($0)) bpm" }, value("sdnn") != nil ? value("temp").map { "wrist " + Self.celsius($0) } : nil,
              value("hours").map { $0.formatted(.number.precision(.fractionLength(1))) + " h" }]
                 .compactMap { $0 }.joined(separator: ", ").nilIfEmpty
-        case .sweat: "during your run"
+        case .sweat: String(localized: "during your run")
         default: nil
         }
     }

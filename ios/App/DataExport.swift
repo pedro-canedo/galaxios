@@ -90,7 +90,7 @@ struct ExportRow: View {
             Task { await export() }
         } label: {
             HStack {
-                IconLabel("Export All Data", symbol: "square.and.arrow.up", color: .blue)
+                IconLabel("Export All Data", symbol: "square.and.arrow.up", color: Elo.tint)
                 Spacer()
                 if isWorking { ProgressView() }
             }

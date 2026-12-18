@@ -56,7 +56,7 @@ struct WatchAppsView: View {
             if let total = apps.total, let free = apps.free, total > 0 {
                 Section {
                     VStack(alignment: .leading, spacing: 6) {
-                        ProgressView(value: Double(total - free), total: Double(total)).tint(.blue)
+                        ProgressView(value: Double(total - free), total: Double(total)).tint(Elo.tint)
                         Text("\(bytes(total - free)) of \(bytes(total)) used")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
@@ -167,7 +167,7 @@ struct WatchAlarmsView: View {
                             if days.contains(day) { days.remove(day) } else { days.insert(day) }
                         }
                         .buttonStyle(.bordered)
-                        .tint(days.contains(day) ? .orange : .gray)
+                        .tint(days.contains(day) ? Elo.tint : .gray)
                         .frame(maxWidth: .infinity)
                     }
                 }

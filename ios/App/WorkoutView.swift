@@ -154,7 +154,7 @@ struct WorkoutView: View {
             let speeds = workout.speeds()
             if speeds.count > 5 {
                 TraceCard(
-                    title: workout.sport.showsSpeed ? "Speed" : "Pace", color: .blue, workout: workout,
+                    title: workout.sport.showsSpeed ? "Speed" : "Pace", color: Elo.tint, workout: workout,
                     samples: speeds, isDistance: true, startsAtZero: workout.sport.showsSpeed, touched: $touched
                 ) { "\(units.rate($0, workout.sport)) \(units.rateUnit(workout.sport))" }
             }
@@ -164,7 +164,7 @@ struct WorkoutView: View {
         }
         if rates.count > 5 {
             TraceCard(
-                title: "Heart Rate", color: .pink, workout: workout, samples: rates, isDistance: isDistance,
+                title: "Heart Rate", color: Elo.attention, workout: workout, samples: rates, isDistance: isDistance,
                 touched: $touched
             ) { "\(Int($0)) BPM" }
         }
@@ -175,7 +175,7 @@ struct WorkoutView: View {
         }
         if isDistance, heights.count > 5 {
             TraceCard(
-                title: "Elevation", color: .green, workout: workout, samples: heights, isDistance: true,
+                title: "Elevation", color: Elo.confirm, workout: workout, samples: heights, isDistance: true,
                 smallestSpan: 20, isFilled: true, touched: $touched
             ) { "\(Int($0.rounded())) \(units.heightName)" }
         }
@@ -195,7 +195,7 @@ struct WorkoutView: View {
                         GeometryReader { space in
                             // Faster ones get longer bars
                             RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                .fill(Color.blue.opacity(split.speed == fastest ? 1 : 0.4))
+                                .fill(Elo.tint.opacity(split.speed == fastest ? 1 : 0.4))
                                 .frame(width: max(space.size.width * split.speed / fastest, 4))
                         }
                         .frame(height: 16)
@@ -254,7 +254,7 @@ enum RouteColoring: CaseIterable, Identifiable {
         switch self {
         case .plain: "Route"
         case .pace: sport.showsSpeed ? "Speed" : "Pace"
-        case .heartRate: "Heart Rate"
+        case .heartRate: String(localized: "Heart Rate")
         }
     }
 }
@@ -316,7 +316,7 @@ struct RouteMapView: View {
             }
             if let touched, let coordinate = place(touched) {
                 Annotation("", coordinate: coordinate) {
-                    Circle().fill(.blue).frame(width: 18, height: 18).overlay(Circle().stroke(.white, lineWidth: 3)).shadow(radius: 3)
+                    Circle().fill(Elo.tint).frame(width: 18, height: 18).overlay(Circle().stroke(.white, lineWidth: 3)).shadow(radius: 3)
                 }
             }
         }
@@ -402,7 +402,7 @@ private struct TraceCard: View {
         let current = touched.flatMap { index in samples.min { abs($0.index - index) < abs($1.index - index) } }
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text(title).font(.headline)
+                Text(LocalizedStringKey(title)).font(.headline)
                 Spacer()
                 if let current {
                     Text(text(current.value)).font(.subheadline.weight(.semibold)).monospacedDigit()

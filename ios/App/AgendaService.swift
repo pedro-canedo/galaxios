@@ -77,7 +77,7 @@ final class AgendaService: ObservableObject {
     /// when it's due. Returns what to show on the watch.
     func add(spoken text: String) -> String {
         guard EKEventStore.authorizationStatus(for: .reminder) == .fullAccess else {
-            return "Elo may not add reminders. On the iPhone, turn on Calendar and Reminders in Elo."
+            return String(localized: "Elo may not add reminders. On the iPhone, turn on Calendar and Reminders in Elo.")
         }
         let (title, due) = Self.reminder(from: text)
         guard !title.isEmpty else { return "That had nothing to remind you of." }
@@ -91,7 +91,7 @@ final class AgendaService: ObservableObject {
         do {
             try store.save(reminder, commit: true)
         } catch {
-            return "The iPhone couldn't add it."
+            return String(localized: "The iPhone couldn't add it.")
         }
         Task { await refresh() }
         guard let due else { return "Added \u{201C}\(title)\u{201D} to Reminders." }

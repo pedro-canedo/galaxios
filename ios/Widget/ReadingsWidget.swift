@@ -33,7 +33,7 @@ struct ReadingsWidgetView: View {
     var body: some View {
         if items.isEmpty {
             VStack(spacing: 4) {
-                Image(systemName: "heart.text.square").font(.title2).foregroundStyle(.pink)
+                Image(systemName: "heart.text.square").font(.title2).foregroundStyle(Elo.attention)
                 Text("Measure on your watch to see it here").font(.caption).multilineTextAlignment(.center).foregroundStyle(.secondary)
             }
         } else {

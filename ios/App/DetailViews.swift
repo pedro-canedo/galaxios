@@ -28,7 +28,7 @@ struct MetricView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     Picker("Period", selection: $period) {
                         // A night is one block: hours of one day say nothing about it
-                        ForEach(Period.allCases.filter { metric != .sleep || $0 != .day }) { Text($0.rawValue) }
+                        ForEach(Period.allCases.filter { metric != .sleep || $0 != .day }) { Text(LocalizedStringKey($0.rawValue)) }
                     }
                     .pickerStyle(.segmented)
                     VStack(alignment: .leading, spacing: 0) {
@@ -229,10 +229,10 @@ struct WatchDetailsView: View {
         return "\(size(free)) of \(size(total))"
     }
 
-    private func yesNo(_ value: Bool?) -> String? { value.map { $0 ? "Yes" : "No" } }
-    private func onOff(_ value: Bool?) -> String? { value.map { $0 ? "On" : "Off" } }
+    private func yesNo(_ value: Bool?) -> String? { value.map { $0 ? String(localized: "Yes") : String(localized: "No") } }
+    private func onOff(_ value: Bool?) -> String? { value.map { $0 ? String(localized: "On") : String(localized: "Off") } }
 
     private func row(_ title: String, _ value: String?) -> some View {
-        LabeledContent(title, value: value ?? "--")
+        LabeledContent(LocalizedStringKey(title), value: value ?? "--")
     }
 }
