@@ -22,6 +22,14 @@ struct RootView: View {
         }
         .overlay(alignment: .top) { FindingBanner(finder: companion.finder) }
         .background {
+            Color.clear.sheet(item: $companion.quickMeasure, onDismiss: {
+                if companion.readings.closedOnWatch == nil { companion.closeMeasurement() }
+                companion.readings.result = nil
+            }) { kind in
+                MeasuringSheet(readings: companion.readings, kind: kind)
+            }
+        }
+        .background {
             // A second full-screen cover on the TabView would clash with the camera's
             Color.clear.fullScreenCover(isPresented: $showsWelcome) {
                 WelcomeView {

@@ -35,6 +35,8 @@ final class Companion: ObservableObject {
     let watchApps = WatchApps()
     let music = MusicToWatch()
     @Published var showsCamera = false
+    /// Started from outside the Measurements tab, as from the Home Screen: its sheet shows over everything.
+    @Published var quickMeasure: WatchReading.Kind?
     @Published var maxHeartRate = UserDefaults.standard.object(forKey: "maxHeartRate") as? Int ?? 190 {
         didSet {
             UserDefaults.standard.set(maxHeartRate, forKey: "maxHeartRate")
@@ -404,6 +406,18 @@ final class Companion: ObservableObject {
             readings.problem = String(localized: "The watch isn't connected.")
             return false
         }
+    }
+
+    /// From the Home Screen: Elo may just be starting, so the watch gets a few seconds to be near.
+    func quickStart(_ kind: WatchReading.Kind) {
+        Task {
+            for _ in 0..<20 where !link.canTalk { try? await Task.sleep(for: .milliseconds(400)) }
+            if measure(kind) { quickMeasure = kind }
+        }
+    }
+
+    func findWatchSoon() {
+        Task { _ = await findWatchWhenNear(true) }
     }
 
     /// The iPhone closed its measurement screen: the watch's closes too.

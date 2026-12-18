@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct GalaxiosApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @Environment(\.scenePhase) private var scenePhase
     @ObservedObject private var link: WatchLink
     @ObservedObject private var companion: Companion
@@ -18,7 +19,11 @@ struct GalaxiosApp: App {
             content.environmentObject(link).environmentObject(companion).tint(Elo.tint)
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { companion.becameActive() }
+            if phase == .active {
+                companion.becameActive()
+                QuickLaunch.install()
+                QuickLaunch.performPending()
+            }
         }
     }
 

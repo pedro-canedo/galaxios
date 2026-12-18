@@ -458,3 +458,4 @@
 "%@ after" = "%@ depois";
 "lowest %@ bpm" = "mínimo %@ bpm";
 "wrist %@" = "pulso %@";
+"Measure Heart Rate" = "Medir batimento";
