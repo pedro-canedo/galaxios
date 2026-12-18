@@ -69,11 +69,23 @@ class Ecg {
         const val LENGTH = 30f
         private const val SETTLE = 1000
 
+        /** The trace minus its slow drift: each value less the average of the 0.6 s around it. */
+        fun withoutDrift(trace: List<Float>, hz: Float): List<Float> {
+            val half = (hz * 0.3f).toInt().coerceAtLeast(1)
+            val sums = DoubleArray(trace.size + 1)
+            trace.forEachIndexed { i, v -> sums[i + 1] = sums[i] + v }
+            return trace.indices.map { i ->
+                val from = maxOf(0, i - half)
+                val to = minOf(trace.size, i + half + 1)
+                (trace[i] - (sums[to] - sums[from]) / (to - from)).toFloat()
+            }
+        }
+
         /** From the R peaks: the tall spikes, at least 0.3 s apart. */
         fun heartRate(trace: List<Float>, hz: Float): Int? {
             if (trace.size < hz * 5) return null
-            val mean = trace.average().toFloat()
-            val centred = trace.map { it - mean }
+            // The baseline wanders by several millivolts over 30 s, more than the R peaks rise
+            val centred = withoutDrift(trace, hz)
             // The peaks point up or down depending on the arm the watch is on
             val up = centred.maxOf { it }
             val down = -centred.minOf { it }
