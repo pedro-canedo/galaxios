@@ -1,5 +1,7 @@
 package com.watchbridge.workout
 
+import com.watchbridge.R
+import androidx.annotation.StringRes
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -76,7 +78,7 @@ object WorkoutRecorder {
         val autoPaused: Boolean = false,
         val splits: List<Split> = emptyList(),
         val route: List<WorkoutPoint> = emptyList(),
-        val problem: String? = null
+        @StringRes val problem: Int? = null
     ) {
         val isRunning get() = phase == Phase.ACTIVE || phase == Phase.PAUSED
         fun activeSeconds(now: Long = SystemClock.elapsedRealtime()): Int =
@@ -153,7 +155,7 @@ object WorkoutRecorder {
             client.setUpdateCallback(callback)
             val tracked = client.getCurrentExerciseInfoAsync().await().exerciseTrackedStatus
             if (tracked == ExerciseTrackedStatus.OTHER_APP_IN_PROGRESS) {
-                fail("Another app is recording a workout. End it there first.")
+                fail(R.string.wk_problem_other_app)
                 return@withLock false
             }
             val offered = client.getCapabilitiesAsync().await().typeToCapabilities
@@ -199,7 +201,7 @@ object WorkoutRecorder {
             true
         } catch (e: Exception) {
             Log.e(TAG, "Couldn't start", e)
-            fail("Couldn't start the workout. Try again.")
+            fail(R.string.wk_problem_start)
             false
         }
     }
@@ -219,7 +221,7 @@ object WorkoutRecorder {
         )
     }
 
-    fun fail(problem: String) {
+    fun fail(@StringRes problem: Int) {
         _live.value = Live(problem = problem)
     }
 

@@ -1,6 +1,7 @@
 package com.watchbridge.workout
 
 import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.health.services.client.data.ExerciseType
 import com.watchbridge.R
 import java.nio.ByteBuffer
@@ -27,6 +28,21 @@ enum class Sport(
         fun of(code: Int) = entries.find { it.code == code } ?: OTHER
     }
 }
+
+/** The name shown on the watch, in its language. [Sport.title] stays the English name sent to the iPhone. */
+val Sport.label: Int
+    @StringRes get() = when (this) {
+        Sport.RUN -> R.string.sport_run
+        Sport.WALK -> R.string.sport_walk
+        Sport.RIDE -> R.string.sport_ride
+        Sport.HIKE -> R.string.sport_hike
+        Sport.TREADMILL -> R.string.sport_treadmill
+        Sport.SPIN -> R.string.sport_spin
+        Sport.STRENGTH -> R.string.sport_strength
+        Sport.HIIT -> R.string.sport_hiit
+        Sport.YOGA -> R.string.sport_yoga
+        Sport.OTHER -> R.string.sport_other
+    }
 
 /** Where and how the workout was going, [time] seconds after its start. */
 data class WorkoutPoint(

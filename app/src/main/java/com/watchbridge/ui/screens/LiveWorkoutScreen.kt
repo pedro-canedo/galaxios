@@ -38,6 +38,11 @@ import androidx.wear.compose.material.Icon
 import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
 import com.watchbridge.R
+import com.watchbridge.workout.label
+import com.watchbridge.ui.components.CapsuleButton
+import com.watchbridge.ui.theme.EloIcons
+import com.watchbridge.ui.theme.Elo
+import androidx.compose.ui.res.stringResource
 import com.watchbridge.phone.PhoneLink
 import com.watchbridge.ui.components.Clock
 import com.watchbridge.ui.components.Footnote
@@ -57,7 +62,8 @@ import com.watchbridge.workout.formatPace
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-val WorkoutYellow = SystemColors.Yellow
+/** The running time: white, as every number of Elo. */
+val WorkoutYellow = com.watchbridge.ui.theme.Elo.Label
 
 /** Controls, numbers, map: swipe between them, starting at the numbers. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -80,6 +86,15 @@ fun LiveWorkoutScreen(
         }
     }
     val pager = rememberPagerState(initialPage = 1) { if (live.gps != Gps.OFF) 3 else 2 }
+    var confirmEnd by remember { mutableStateOf(false) }
+    if (confirmEnd) {
+        androidx.activity.compose.BackHandler { confirmEnd = false }
+        EndQuestion(onSave = {
+            confirmEnd = false
+            onEnd()
+        }, onBack = { confirmEnd = false })
+        return
+    }
     val scope = rememberCoroutineScope()
     var announced by remember { mutableIntStateOf(live.splits.size) }
     var banner by remember { mutableStateOf<WorkoutRecorder.Split?>(null) }
@@ -102,7 +117,7 @@ fun LiveWorkoutScreen(
                 }, {
                     onResume()
                     showNumbers()
-                }, onEnd)
+                }, { confirmEnd = true }, seconds)
                 1 -> Numbers(live, seconds)
                 else -> LiveMap(live)
             }
@@ -113,7 +128,7 @@ fun LiveWorkoutScreen(
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             repeat(pager.pageCount) { page ->
-                val color = if (page == pager.currentPage) Color.White else SystemColors.Track
+                val color = if (page == pager.currentPage) Elo.Label else Elo.Track
                 Box(Modifier.size(5.dp).background(color, CircleShape))
             }
         }
@@ -127,14 +142,20 @@ private fun SplitBanner(split: WorkoutRecorder.Split, sport: Sport, units: Units
         Modifier.fillMaxSize().screenBackground(sport.color),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
     ) {
-        Text("${units.title.replaceFirstChar { it.uppercase() }} ${split.number}", style = MaterialTheme.typography.title2)
+        Text(
+            stringResource(
+                R.string.wk_split_title,
+                stringResource(if (units == Units.MILES) R.string.wk_unit_mile else R.string.wk_unit_kilometre), split.number
+            ),
+            style = MaterialTheme.typography.title2
+        )
         Text(
             if (sport.showsSpeed) "%.1f".format(3600.0 / split.seconds.coerceAtLeast(1))
             else formatPace(split.seconds.toDouble()),
             style = NumberStyle.copy(fontSize = 44.sp), color = WorkoutYellow
         )
         Text(
-            if (sport.showsSpeed) units.speedUnit else "Split pace",
+            if (sport.showsSpeed) units.speedUnit else stringResource(R.string.wk_split_pace),
             style = MaterialTheme.typography.caption1, color = MaterialTheme.colors.onSurfaceVariant
         )
     }
@@ -150,25 +171,24 @@ private fun Numbers(live: WorkoutRecorder.Live, seconds: Int) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(22.dp).background(live.sport.color.copy(alpha = 0.3f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) { Icon(painterResource(live.sport.icon), null, Modifier.size(14.dp), tint = live.sport.color) }
+                Modifier.size(22.dp), contentAlignment = Alignment.Center
+            ) { Icon(painterResource(live.sport.icon), null, Modifier.size(18.dp), tint = Elo.Action) }
             Text(
                 when {
-                    live.autoPaused -> "Auto-paused"
-                    paused -> "Paused"
-                    live.phase == Phase.ENDING -> "Saving…"
-                    live.gps == Gps.SEARCHING -> "Finding GPS…"
-                    else -> live.sport.title
+                    live.autoPaused -> stringResource(R.string.wk_auto_paused)
+                    paused -> stringResource(R.string.wk_paused)
+                    live.phase == Phase.ENDING -> stringResource(R.string.wk_saving)
+                    live.gps == Gps.SEARCHING -> stringResource(R.string.wk_finding_gps)
+                    else -> stringResource(live.sport.label)
                 },
                 style = MaterialTheme.typography.caption1,
-                color = if (paused) WorkoutYellow else MaterialTheme.colors.onSurfaceVariant,
+                color = if (paused) Elo.Attention else Elo.SecondaryLabel,
                 modifier = Modifier.padding(start = 6.dp)
             )
         }
         Text(
             formatDuration(seconds), style = NumberStyle.copy(fontSize = if (isSmallWatch) 33.sp else 37.sp),
-            color = if (paused) WorkoutYellow.copy(alpha = 0.55f) else WorkoutYellow
+            color = if (paused) Elo.SecondaryLabel else Elo.Label
         )
         if (live.sport.hasDistance) {
             LiveValue(live.units.distance(live.distance), live.units.code)
@@ -180,8 +200,8 @@ private fun Numbers(live: WorkoutRecorder.Live, seconds: Int) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(if (live.heartRate > 0) live.heartRate.toString() else "--", style = NumberStyle)
             Icon(
-                painterResource(R.drawable.ic_health), "BPM", Modifier.padding(start = 4.dp).size(17.dp),
-                tint = if (live.heartRate > 0) ZoneColors[zone] else SystemColors.Gray
+                EloIcons.Heart, "bpm", Modifier.padding(start = 4.dp).size(17.dp),
+                tint = if (live.heartRate > 0) ZoneColors[zone] else Elo.SecondaryLabel
             )
             if (live.heartRate > 0) {
                 Spacer(Modifier.width(7.dp))
@@ -196,7 +216,7 @@ private fun LiveValue(value: String, unit: String) {
     Row {
         Text(value, style = NumberStyle, modifier = Modifier.alignByBaseline())
         Text(
-            unit.uppercase(), style = NumberStyle.copy(fontSize = 14.sp),
+            unit, style = NumberStyle.copy(fontSize = 14.sp), color = Elo.SecondaryLabel,
             modifier = Modifier.padding(start = 3.dp).alignByBaseline()
         )
     }
@@ -214,28 +234,37 @@ private fun ZoneBar(zone: Int) {
     }
 }
 
+/** Controles: the time on top, then pause or resume in lilac and end in coral. */
 @Composable
-private fun Controls(live: WorkoutRecorder.Live, onPause: () -> Unit, onResume: () -> Unit, onEnd: () -> Unit) {
-    Row(
-        Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically
+private fun Controls(
+    live: WorkoutRecorder.Live, onPause: () -> Unit, onResume: () -> Unit, onEnd: () -> Unit, seconds: Int
+) {
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 26.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
     ) {
-        ControlButton("End", R.drawable.ic_close, SystemColors.Red, live.isRunning, onEnd)
-        if (live.phase == Phase.PAUSED) ControlButton("Resume", R.drawable.ic_play, SystemColors.Green, true, onResume)
-        else ControlButton("Pause", R.drawable.ic_pause, WorkoutYellow, live.isRunning, onPause)
+        Text(formatDuration(seconds), style = NumberStyle.copy(fontSize = 32.sp))
+        if (live.phase == Phase.PAUSED) {
+            CapsuleButton(stringResource(R.string.wk_resume), EloIcons.Play, onClick = onResume)
+        } else {
+            CapsuleButton(stringResource(R.string.wk_pause), EloIcons.Pause, enabled = live.isRunning, onClick = onPause)
+        }
+        CapsuleButton(stringResource(R.string.wk_end), EloIcons.Close, Elo.Attention, enabled = live.isRunning, onClick = onEnd)
     }
 }
 
-/** A wide button with its name below, as in the Workout app. */
+/** Encerrar treino? Saving is the mint way out; back keeps the workout going. */
 @Composable
-private fun ControlButton(label: String, icon: Int, color: Color, enabled: Boolean, onClick: () -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            Modifier.size(width = 80.dp, height = 56.dp).pressable(enabled, label, onClick = onClick)
-                .background(color.copy(alpha = if (enabled) 0.28f else 0.1f), PlatterShape),
-            contentAlignment = Alignment.Center
-        ) { Icon(painterResource(icon), label, Modifier.size(30.dp), tint = color) }
-        Text(label, style = MaterialTheme.typography.body2, modifier = Modifier.padding(top = 4.dp))
+private fun EndQuestion(onSave: () -> Unit, onBack: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().background(Color.Black).padding(horizontal = 26.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
+    ) {
+        Text(stringResource(R.string.wk_end_title), style = MaterialTheme.typography.title2)
+        CapsuleButton(stringResource(R.string.wk_save), EloIcons.Check, Elo.Confirm, onClick = onSave)
+        CapsuleButton(stringResource(R.string.wk_back), onClick = onBack)
     }
 }
 
@@ -243,11 +272,11 @@ private fun ControlButton(label: String, icon: Int, color: Color, enabled: Boole
 private fun LiveMap(live: WorkoutRecorder.Live) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         if (live.route.isEmpty()) {
-            Footnote(if (live.gps == Gps.READY) "Start moving to draw your route" else "Finding GPS…")
+            Footnote(stringResource(if (live.gps == Gps.READY) R.string.wk_move_to_draw else R.string.wk_finding_gps))
         } else {
             RouteView(live.route, Modifier.fillMaxSize().padding(40.dp), showPosition = true)
             Text(
-                "${live.units.distance(live.distance)} ${live.units.code.uppercase()}",
+                "${live.units.distance(live.distance)} ${live.units.code}",
                 style = NumberStyle.copy(fontSize = 15.sp),
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp)
             )

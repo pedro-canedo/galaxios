@@ -2,6 +2,7 @@ package com.watchbridge.ui.screens
 
 import android.graphics.BitmapFactory
 import android.text.format.DateUtils
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -11,10 +12,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -23,13 +22,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -40,7 +38,6 @@ import androidx.wear.compose.material.Text
 import com.watchbridge.R
 import com.watchbridge.phone.PhoneLink
 import com.watchbridge.ui.components.CapsuleButton
-import com.watchbridge.ui.components.CircleButton
 import com.watchbridge.ui.components.Footnote
 import com.watchbridge.ui.components.NavigationRow
 import com.watchbridge.ui.components.Platter
@@ -49,10 +46,9 @@ import com.watchbridge.ui.components.SectionHeader
 import com.watchbridge.ui.components.Spinner
 import com.watchbridge.ui.components.WatchList
 import com.watchbridge.ui.components.WatchScreen
-import com.watchbridge.ui.components.pressable
+import com.watchbridge.ui.theme.Elo
+import com.watchbridge.ui.theme.EloIcons
 import com.watchbridge.ui.theme.NumberStyle
-import com.watchbridge.ui.theme.SystemColors
-import com.watchbridge.ui.theme.isSmallWatch
 import com.watchbridge.workout.Sport
 import com.watchbridge.workout.Units
 import com.watchbridge.workout.Workout
@@ -60,21 +56,17 @@ import com.watchbridge.workout.WorkoutRecorder
 import com.watchbridge.workout.WorkoutRecorder.Gps
 import com.watchbridge.workout.WorkoutStore
 import com.watchbridge.workout.formatDuration
+import com.watchbridge.workout.label
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-val Sport.color: Color
-    get() = when (this) {
-        Sport.RUN, Sport.TREADMILL -> SystemColors.Orange
-        Sport.WALK, Sport.HIKE -> SystemColors.Green
-        Sport.RIDE, Sport.SPIN -> SystemColors.Teal
-        Sport.YOGA -> SystemColors.Indigo
-        else -> SystemColors.Pink
-    }
+/** Sports wear the action color, like every other symbol of Elo. */
+@Suppress("UnusedReceiverParameter")
+val Sport.color: Color get() = Elo.Action
 
-/** The tall green cards of the Workout app. */
+/** Esportes: one row per sport, then the last workouts. */
 @Composable
-fun WorkoutListScreen(problem: String?, onStart: (Sport) -> Unit, onOpen: (Long) -> Unit) {
+fun WorkoutListScreen(@StringRes problem: Int?, onStart: (Sport) -> Unit, onOpen: (Long) -> Unit) {
     val context = LocalContext.current
     val store = remember { WorkoutStore.get(context) }
     val revision by store.revision.collectAsState()
@@ -82,17 +74,19 @@ fun WorkoutListScreen(problem: String?, onStart: (Sport) -> Unit, onOpen: (Long)
         value = withContext(Dispatchers.IO) { store.ids().take(8).mapNotNull(store::load) }
     }
     val units by PhoneLink.units.collectAsState()
-    WatchList("Workout") {
-        if (problem != null) item { Footnote(problem, SystemColors.Orange) }
-        items(Sport.entries) { sport -> SportCard(sport) { onStart(sport) } }
+    WatchList(stringResource(R.string.wk_title)) {
+        if (problem != null) item { Footnote(stringResource(problem), Elo.Attention) }
+        items(Sport.entries) { sport ->
+            NavigationRow(stringResource(sport.label), sport.icon, Elo.Action) { onStart(sport) }
+        }
         if (recent.isNotEmpty()) {
-            item { SectionHeader("Recent") }
+            item { SectionHeader(stringResource(R.string.wk_recent)) }
             items(recent) { workout ->
                 NavigationRow(
                     if (workout.distance > 100) "${units.distance(workout.distance.toDouble())} ${units.code}"
                     else formatDuration(workout.active),
-                    workout.sport.icon, workout.sport.color,
-                    DateUtils.formatDateTime(
+                    workout.sport.icon, Elo.Action,
+                    stringResource(workout.sport.label) + " • " + DateUtils.formatDateTime(
                         context, workout.start * 1000,
                         DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_ABBREV_ALL or DateUtils.FORMAT_SHOW_TIME
                     )
@@ -102,44 +96,51 @@ fun WorkoutListScreen(problem: String?, onStart: (Sport) -> Unit, onOpen: (Long)
     }
 }
 
-@Composable
-private fun SportCard(sport: Sport, onClick: () -> Unit) = Platter(
-    brush = Brush.verticalGradient(listOf(sport.color.copy(alpha = 0.34f), sport.color.copy(alpha = 0.2f))),
-    onClick = onClick
-) {
-    Icon(painterResource(sport.icon), null, Modifier.size(30.dp), tint = sport.color)
-    Text(sport.title, style = MaterialTheme.typography.title3, modifier = Modifier.padding(top = 4.dp))
-}
-
+/** Preparação: the sport, how GPS and the heart are doing, then start in mint. */
 @Composable
 fun ReadyScreen(
     live: WorkoutRecorder.Live, sport: Sport, needsPermission: Boolean, onStart: () -> Unit, onBack: () -> Unit
-) = WatchScreen(sport.color) {
+) = WatchScreen {
     Column(
-        Modifier.fillMaxSize().padding(horizontal = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
+        Modifier.fillMaxWidth().padding(horizontal = 22.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
     ) {
-        Text(sport.title, style = MaterialTheme.typography.title2, modifier = Modifier.padding(top = 18.dp))
-        Text(
-            when {
-                live.gps == Gps.SEARCHING -> "Finding GPS…"
-                live.gps == Gps.READY -> "GPS ready"
-                needsPermission -> "Location or sensors aren't allowed"
-                live.heartRate > 0 -> "${live.heartRate} BPM"
-                else -> "Ready when you are"
-            },
-            style = MaterialTheme.typography.caption1, textAlign = TextAlign.Center,
-            color = if (live.gps == Gps.READY) SystemColors.Green else MaterialTheme.colors.onSurfaceVariant
-        )
-        Box(
-            Modifier.padding(top = 8.dp).size(if (isSmallWatch) 66.dp else 78.dp).pressable(label = "Start", onClick = onStart)
-                .background(SystemColors.Green, CircleShape),
-            contentAlignment = Alignment.Center
-        ) { Text("Start", style = MaterialTheme.typography.title2, color = Color.Black) }
-        Box(Modifier.padding(top = 8.dp)) { CircleButton(R.drawable.ic_close, "Back", size = 34.dp, onClick = onBack) }
+        Text(stringResource(sport.label), style = MaterialTheme.typography.title2, textAlign = TextAlign.Center)
+        val bpm = if (live.heartRate > 0) " • ${live.heartRate} bpm" else ""
+        when {
+            live.gps == Gps.SEARCHING -> Row(verticalAlignment = Alignment.CenterVertically) {
+                Spinner(size = 16.dp)
+                Text(
+                    stringResource(R.string.wk_finding_gps), style = MaterialTheme.typography.caption1,
+                    modifier = Modifier.padding(start = 6.dp)
+                )
+            }
+            needsPermission -> Text(
+                stringResource(R.string.wk_no_permission), style = MaterialTheme.typography.caption2,
+                color = Elo.Attention, textAlign = TextAlign.Center
+            )
+            live.gps == Gps.READY || live.heartRate > 0 -> Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(EloIcons.Check, null, Modifier.size(14.dp), tint = Elo.Confirm)
+                Text(
+                    (if (live.gps == Gps.READY) stringResource(R.string.wk_gps_ready) else "").let {
+                        if (it.isEmpty()) bpm.removePrefix(" • ") else it + bpm
+                    },
+                    style = MaterialTheme.typography.caption1, color = Elo.Confirm,
+                    modifier = Modifier.padding(start = 4.dp)
+                )
+            }
+            else -> Text(
+                stringResource(R.string.wk_ready), style = MaterialTheme.typography.caption1,
+                color = Elo.SecondaryLabel
+            )
+        }
+        CapsuleButton(stringResource(R.string.wk_start), EloIcons.Play, Elo.Confirm, onClick = onStart)
+        CapsuleButton(stringResource(R.string.wk_cancel), color = null, onClick = onBack)
     }
 }
 
+/** Resumo: map, totals, heart, elevation and splits, then whether the iPhone has it. */
 @Composable
 fun WorkoutSummaryScreen(id: Long, onDone: () -> Unit) {
     val context = LocalContext.current
@@ -158,53 +159,57 @@ fun WorkoutSummaryScreen(id: Long, onDone: () -> Unit) {
     val hasRoute = remember(done) { done.points.count { it.latitude != null } > 1 }
     val hasClimbs = remember(done) { done.points.mapNotNull { it.altitude }.distinct().size > 5 }
     val synced = remember(revision) { store.isSynced(id) }
-    WatchList(done.sport.title, done.sport.color) {
+    WatchList(stringResource(done.sport.label)) {
+        item { Totals(done, units, synced) }
         if (hasRoute) item {
-            val box = Modifier.fillMaxWidth().aspectRatio(1.3f).clip(PlatterShape).background(SystemColors.Platter)
+            val box = Modifier.fillMaxWidth().aspectRatio(1.3f).clip(PlatterShape).background(Elo.Surface)
             val image = map
-            if (image != null) Image(image, "Map of the route", box, contentScale = ContentScale.Crop)
+            if (image != null) Image(image, stringResource(R.string.wk_route_map), box, contentScale = ContentScale.Crop)
             else Box(box) { RouteView(done.points, Modifier.fillMaxSize().padding(18.dp)) }
         }
-        item { Totals(done, units) }
         if (done.heartRates.size > 5) item {
-            ChartCard("Heart Rate") { HeartRateChart(done.points, max, it) }
+            ChartCard(stringResource(R.string.wk_heart_rate)) { HeartRateChart(done.points, max, it) }
         }
-        if (hasClimbs) item { ChartCard("Elevation") { ElevationChart(done.points, it) } }
+        if (hasClimbs) item { ChartCard(stringResource(R.string.wk_elevation)) { ElevationChart(done.points, it) } }
         if (splits.isNotEmpty()) item { SplitsCard(splits, done.sport) }
-        item { Footnote(if (synced) "Saved on your iPhone" else "Goes to your iPhone when it's near") }
-        item { CapsuleButton("Done", null, onClick = onDone) }
+        item { CapsuleButton(stringResource(R.string.wk_done), onClick = onDone) }
     }
 }
 
+/** The headline number, the rest below it, and whether the iPhone has the workout yet. */
 @Composable
-private fun Totals(done: Workout, units: Units) = Platter {
-    SummaryRow("Workout Time", formatDuration(done.active), WorkoutYellow)
-    if (done.distance > 10) {
-        SummaryRow("Distance", units.distance(done.distance.toDouble()), SystemColors.Teal, units.code)
-        val speed = done.distance.toDouble() / done.active.coerceAtLeast(1)
-        SummaryRow(
-            if (done.sport.showsSpeed) "Avg. Speed" else "Avg. Pace",
-            units.rate(speed, done.sport), SystemColors.Teal, units.rateUnit(done.sport)
+private fun Totals(done: Workout, units: Units, synced: Boolean) = Column(
+    Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally
+) {
+    val hasDistance = done.distance > 10
+    Row {
+        Text(
+            if (hasDistance) units.distance(done.distance.toDouble()) else formatDuration(done.active),
+            style = NumberStyle.copy(fontSize = 32.sp), modifier = Modifier.alignByBaseline()
+        )
+        if (hasDistance) Text(
+            " " + units.code, style = NumberStyle.copy(fontSize = 16.sp), modifier = Modifier.alignByBaseline()
         )
     }
-    if (done.ascent >= 1) SummaryRow(
-        "Elevation Gain", units.height(done.ascent.toDouble()).toString(), SystemColors.Green, units.heightUnit
-    )
-    done.averageHeartRate?.let { SummaryRow("Avg. Heart Rate", it.toString(), SystemColors.Red, "BPM") }
-    if (done.calories >= 1) SummaryRow("Calories", done.calories.toInt().toString(), SystemColors.Pink, "kcal")
-}
-
-/** A name, and below it the number in its color with a smaller unit in capitals. */
-@Composable
-private fun SummaryRow(name: String, value: String, color: Color, unit: String = "") {
-    Column(Modifier.padding(vertical = 3.dp)) {
-        Text(name, style = MaterialTheme.typography.body2)
-        Row {
-            Text(value, style = NumberStyle.copy(fontSize = 25.sp), color = color, modifier = Modifier.alignByBaseline())
-            if (unit.isNotEmpty()) Text(
-                unit.uppercase(), style = NumberStyle.copy(fontSize = 15.sp), color = color,
-                modifier = Modifier.padding(start = 2.dp).alignByBaseline()
-            )
+    val line = buildList {
+        if (hasDistance) {
+            add(formatDuration(done.active))
+            val speed = done.distance.toDouble() / done.active.coerceAtLeast(1)
+            add(units.rate(speed, done.sport) + units.rateUnit(done.sport).let { if (done.sport.showsSpeed) " $it" else it })
         }
+        done.averageHeartRate?.let { add("$it bpm") }
+        if (done.calories >= 1) add("${done.calories.toInt()} kcal")
+        if (done.ascent >= 1) add("↑ ${units.height(done.ascent.toDouble())} ${units.heightUnit}")
+    }
+    if (line.isNotEmpty()) Text(
+        line.joinToString(" • "), style = MaterialTheme.typography.caption2, textAlign = TextAlign.Center
+    )
+    Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (synced) Icon(EloIcons.Check, null, Modifier.size(13.dp), tint = Elo.Confirm)
+        Text(
+            stringResource(if (synced) R.string.wk_saved_iphone else R.string.wk_pending),
+            style = MaterialTheme.typography.caption2, textAlign = TextAlign.Center,
+            color = if (synced) Elo.Confirm else Elo.SecondaryLabel, modifier = Modifier.padding(start = 4.dp)
+        )
     }
 }

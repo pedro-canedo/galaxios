@@ -33,8 +33,10 @@ import kotlin.math.cos
 private val RouteColor = Color(0xFFFF6B22)
 
 /** The five training zones, from easy to all-out. */
+/** From easy to hard: gray, lilac, mint, amber, coral. */
 val ZoneColors = listOf(
-    SystemColors.Blue, SystemColors.Teal, SystemColors.Green, SystemColors.Orange, SystemColors.Red
+    Color(0xFF8E8AA3), com.watchbridge.ui.theme.Elo.Action, com.watchbridge.ui.theme.Elo.Confirm,
+    Color(0xFFFFC27A), com.watchbridge.ui.theme.Elo.Attention
 )
 
 fun zoneOf(heartRate: Int, max: Int): Int = when {
@@ -127,7 +129,7 @@ fun ElevationChart(points: List<WorkoutPoint>, modifier: Modifier) {
 @Composable
 fun SplitsCard(splits: List<Int>, sport: Sport) {
     Platter {
-        Text("Splits", style = MaterialTheme.typography.caption1, color = MaterialTheme.colors.onSurfaceVariant)
+        Text(androidx.compose.ui.res.stringResource(com.watchbridge.R.string.wk_splits), style = MaterialTheme.typography.caption1, color = MaterialTheme.colors.onSurfaceVariant)
         val fastest = splits.min().coerceAtLeast(1)
         splits.take(50).forEachIndexed { index, seconds ->
             Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
