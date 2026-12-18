@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
+import androidx.annotation.StringRes
+import com.watchbridge.R
 import org.json.JSONObject
 import kotlin.coroutines.resume
 import kotlin.math.abs
@@ -27,20 +29,23 @@ import kotlin.math.sqrt
 sealed interface Measuring {
     data class Going(val progress: Float, val hint: String?) : Measuring
     data class Done(val reading: Reading) : Measuring
-    data class Failed(val message: String) : Measuring
+    data class Failed(val problem: Problem, val message: String) : Measuring
 }
 
+/** Why a measurement failed, which decides the title and the way out. */
+enum class Problem { NO_CONTACT, MOTION, NO_PROFILE, UNAVAILABLE, OTHER }
+
 /** [onDemand]: measured from the menu. The others come from tracking in the background. */
-enum class Kind(val title: String, val seconds: Int, val onDemand: Boolean = true) {
-    HEART("Heart Rate", 20),
-    OXYGEN("Blood Oxygen", 30),
-    SKIN("Skin Temperature", 10),
-    HRV("Stress and HRV", 60),
-    BODY("Body Composition", 30),
-    ECG("ECG", 30),
-    BREATHE("Breathe", 60),
-    NIGHT("Overnight", 0, onDemand = false),
-    SWEAT("Sweat Loss", 0, onDemand = false)
+enum class Kind(@StringRes val title: Int, val seconds: Int, val onDemand: Boolean = true) {
+    HEART(R.string.kind_heart, 20),
+    OXYGEN(R.string.kind_oxygen, 30),
+    SKIN(R.string.kind_skin, 10),
+    HRV(R.string.kind_hrv, 60),
+    BODY(R.string.kind_body, 30),
+    ECG(R.string.kind_ecg, 30),
+    BREATHE(R.string.kind_breathe, 60),
+    NIGHT(R.string.kind_night, 0, onDemand = false),
+    SWEAT(R.string.kind_sweat, 0, onDemand = false)
 }
 
 /** A finished measurement, as Galaxios sends it to the iPhone. */
@@ -58,16 +63,42 @@ data class Reading(
     }
 
     /** The main number, as the watch shows it. */
-    val headline: String get() = when (kind) {
-        Kind.HEART -> "${values["hr"]} bpm"
-        Kind.OXYGEN -> "${values["spo2"]}%"
-        Kind.SKIN -> "%.1f °C".format(values["temp"]!!.toFloat())
-        Kind.HRV -> "${Sensors.stress(values["rmssd"]!!.toFloat())} stress"
-        Kind.BODY -> "%.1f%% fat".format(values["fat"]!!.toFloat())
-        Kind.ECG -> values["hr"]?.let { "$it bpm" } ?: "Recorded"
-        Kind.BREATHE -> "${values["minutes"]} min" + (values["hr"]?.let { ", $it bpm" } ?: "")
-        Kind.NIGHT -> values["sdnn"]?.let { "HRV ${it.toFloat().roundToInt()} ms" } ?: "%.1f °C".format(values["temp"]!!.toFloat())
-        Kind.SWEAT -> "${values["ml"]} ml"
+    fun value(context: Context): String = when (kind) {
+        Kind.HEART -> context.getString(R.string.unit_bpm, values["hr"]!!.toInt())
+        Kind.OXYGEN -> context.getString(R.string.unit_percent, values["spo2"]!!.toInt())
+        Kind.SKIN -> context.getString(R.string.unit_celsius, values["temp"]!!.toFloat())
+        Kind.HRV -> context.getString(R.string.unit_ms, values["sdnn"]!!.toFloat().roundToInt())
+        Kind.BODY -> context.getString(R.string.unit_percent_1, values["fat"]!!.toFloat())
+        Kind.ECG -> values["hr"]?.let { context.getString(R.string.unit_bpm, it.toInt()) }
+            ?: context.getString(R.string.result_recorded)
+        Kind.BREATHE -> context.getString(R.string.unit_min, values["minutes"]!!.toInt())
+        Kind.NIGHT -> values["sdnn"]?.let { context.getString(R.string.unit_ms, it.toFloat().roundToInt()) }
+            ?: context.getString(R.string.unit_celsius, values["temp"]!!.toFloat())
+        Kind.SWEAT -> context.getString(R.string.unit_ml, values["ml"]!!.toInt())
+    }
+
+    /** A line under the number, saying what it is. */
+    fun caption(context: Context): String? = when (kind) {
+        Kind.HEART -> null
+        Kind.OXYGEN -> values["hr"]?.let { context.getString(R.string.result_oxygen_hr, it.toInt()) }
+            ?: context.getString(R.string.result_oxygen)
+        Kind.SKIN -> context.getString(R.string.result_skin)
+        Kind.HRV -> context.getString(
+            R.string.result_hrv, context.getString(Sensors.stress(values["rmssd"]!!.toFloat()))
+        )
+        Kind.BODY -> context.getString(R.string.result_body)
+        Kind.ECG -> context.getString(R.string.result_ecg, values["seconds"]?.toInt() ?: 30)
+        Kind.BREATHE -> values["hr"]?.let { context.getString(R.string.unit_bpm, it.toInt()) }
+        Kind.NIGHT, Kind.SWEAT -> null
+    }
+
+    /** The ECG trace in millivolts, and its samples a second, when there is one. */
+    fun trace(): Pair<FloatArray, Float>? {
+        val more = extra ?: return null
+        if (!more.has("trace")) return null
+        val bytes = android.util.Base64.decode(more.getString("trace"), android.util.Base64.NO_WRAP)
+        val shorts = java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+        return FloatArray(shorts.remaining()) { shorts.get(it) / 1000f } to more.getDouble("hz").toFloat()
     }
 }
 
@@ -127,8 +158,8 @@ class Sensors(private val context: Context) {
             return ((System.currentTimeMillis() - from) / (length * 1000f)).coerceIn(0f, 0.99f)
         }
         var hint: String? = when (kind) {
-            Kind.HEART, Kind.HRV -> "Finding your pulse…"
-            Kind.ECG -> "Rest a fingertip on the top key"
+            Kind.HEART, Kind.HRV -> context.getString(R.string.m_hint_pulse)
+            Kind.ECG -> context.getString(R.string.m_hint_finger)
             else -> null
         }
 
@@ -136,8 +167,9 @@ class Sensors(private val context: Context) {
             service()
         } catch (e: Exception) {
             trySend(Measuring.Failed(
-                if ((e as? HealthTrackerException)?.hasResolution() == true) "Update Health Platform from the Galaxy Store first"
-                else "Health Platform isn't answering. Is its Developer mode on?"
+                Problem.UNAVAILABLE,
+                if ((e as? HealthTrackerException)?.hasResolution() == true) context.getString(R.string.m_fail_update)
+                else context.getString(R.string.m_fail_platform)
             ))
             close()
             return@callbackFlow
@@ -151,12 +183,12 @@ class Sensors(private val context: Context) {
             Kind.NIGHT, Kind.SWEAT -> error("$kind is tracked, not measured")
         }
         if (type !in service.trackingCapability.supportHealthTrackerTypes) {
-            trySend(Measuring.Failed("This watch can't measure ${kind.title.lowercase()}"))
+            trySend(Measuring.Failed(Problem.UNAVAILABLE, context.getString(R.string.m_fail_cant)))
             close()
             return@callbackFlow
         }
         if (kind == Kind.BODY && profile == null) {
-            trySend(Measuring.Failed("Open Galaxios on the iPhone, so the watch gets your height and weight from Health"))
+            trySend(Measuring.Failed(Problem.NO_PROFILE, context.getString(R.string.m_fail_profile)))
             close()
             return@callbackFlow
         }
@@ -179,11 +211,11 @@ class Sensors(private val context: Context) {
             close()
         }
 
-        fun fail(message: String) {
+        fun fail(problem: Problem, message: String) {
             if (ended) return
             ended = true
-            Log.i(TAG, "$kind failed: $message")
-            trySend(Measuring.Failed(message))
+            Log.i(TAG, "$kind failed: $problem")
+            trySend(Measuring.Failed(problem, message))
             close()
         }
 
@@ -196,11 +228,11 @@ class Sensors(private val context: Context) {
                             put("spo2", spo2)
                             point.value(ValueKey.SpO2Set.HEART_RATE)?.takeIf { it in 30..220 }?.let { put("hr", it) }
                             point.value(ValueKey.SpO2Set.ACCURACY_FLAG)?.let { put("accuracy", it) }
-                        }) else fail("That didn't give a clear reading. Try again")
+                        }) else fail(Problem.MOTION, context.getString(R.string.m_fail_unclear))
                     }
-                    -4 -> hint = "Keep your arm still"
-                    -5 -> hint = "Wear the watch a little higher and tighter"
-                    -6 -> fail("It took too long. Rest your arm on a table and try again")
+                    -4 -> hint = context.getString(R.string.m_hint_arm_still)
+                    -5 -> hint = context.getString(R.string.m_hint_higher)
+                    -6 -> fail(Problem.MOTION, context.getString(R.string.m_fail_slow_arm))
                     else -> {}
                 }
                 Kind.SKIN -> if (point.value(ValueKey.SkinTemperatureSet.STATUS) == 0) {
@@ -220,10 +252,10 @@ class Sensors(private val context: Context) {
                     val mv = point.value(ValueKey.EcgSet.ECG_MV)
                     if (on && mv != null) {
                         ecg.add(point.timestamp, mv)
-                        hint = "Keep your finger still on the key"
+                        hint = context.getString(R.string.m_hint_finger_still)
                     } else {
                         ecg.touchLost()
-                        hint = if (ecg.started) "Keep your finger on the top key" else "Rest a fingertip on the top key"
+                        hint = if (ecg.started) context.getString(R.string.m_hint_finger_keep) else context.getString(R.string.m_hint_finger)
                     }
                 }
                 Kind.NIGHT, Kind.SWEAT -> {}
@@ -240,8 +272,8 @@ class Sensors(private val context: Context) {
                             }
                             hint = null
                         }
-                        -2, -8, -10 -> hint = "Keep still, with your arm resting"
-                        -3 -> hint = "Put the watch on"
+                        -2, -8, -10 -> hint = context.getString(R.string.m_hint_rest_arm)
+                        -3 -> hint = context.getString(R.string.m_hint_put_on)
                         else -> {}
                     }
                 }
@@ -257,13 +289,13 @@ class Sensors(private val context: Context) {
                         point.value(ValueKey.BiaSet.BASAL_METABOLIC_RATE)?.let { put("bmr", it) }
                         put("weight", profile!!.weight)
                     }) else hint = when (status) {
-                        4, 10 -> "Wear the watch tighter"
-                        7, 8, 9 -> "Keep a finger on each key"
-                        11 -> "Your fingers are dry. Moisten them a little"
-                        14 -> "Don't let your hands touch"
-                        15 -> "Touch only the keys, not the case"
-                        13, 17 -> "Hold still and try again"
-                        18 -> "Check your height and weight in Health on the iPhone"
+                        4, 10 -> context.getString(R.string.m_hint_tighter)
+                        7, 8, 9 -> context.getString(R.string.m_hint_each_key)
+                        11 -> context.getString(R.string.m_hint_dry)
+                        14 -> context.getString(R.string.m_hint_hands)
+                        15 -> context.getString(R.string.m_hint_case)
+                        13, 17 -> context.getString(R.string.m_hint_hold)
+                        18 -> context.getString(R.string.m_hint_profile)
                         else -> hint
                     }
                 }
@@ -274,8 +306,9 @@ class Sensors(private val context: Context) {
             override fun onDataReceived(points: MutableList<DataPoint>) = points.forEach(::received)
             override fun onFlushCompleted() {}
             override fun onError(error: HealthTracker.TrackerError) = fail(
-                if (error == HealthTracker.TrackerError.SDK_POLICY_ERROR) "Turn on Developer mode in Settings › Apps › Health Platform"
-                else "Galaxios Health may not use the sensors. Allow it in Settings › Apps"
+                Problem.UNAVAILABLE,
+                if (error == HealthTracker.TrackerError.SDK_POLICY_ERROR) context.getString(R.string.m_fail_dev_mode)
+                else context.getString(R.string.m_fail_no_access)
             )
         })
 
@@ -297,18 +330,18 @@ class Sensors(private val context: Context) {
                     kind == Kind.HEART && rates.size >= 6 ->
                         finish(mapOf("hr" to rates.takeLast(4).average().roundToInt()))
                     kind == Kind.HEART && elapsed >= 40 ->
-                        fail("The watch couldn't find your pulse. Wear it snugly above the wrist bone and keep still")
+                        fail(Problem.NO_CONTACT, context.getString(R.string.m_fail_no_pulse))
                     kind == Kind.HRV && locked == 0L && elapsed >= 40 ->
-                        fail("The watch couldn't find your pulse. Wear it snugly above the wrist bone and keep still")
+                        fail(Problem.NO_CONTACT, context.getString(R.string.m_fail_no_pulse))
                     kind == Kind.ECG && ecg.isDone -> ecg.result()?.let { (values, trace) ->
                         if (ended) return@let
                         ended = true
                         Log.i(TAG, "ECG: $values, ${ecg.count} samples")
                         trySend(Measuring.Done(Reading(kind, System.currentTimeMillis(), values, trace)))
                         close()
-                    } ?: fail("The recording wasn't clear. Rest your arm on a table and try again")
+                    } ?: fail(Problem.MOTION, context.getString(R.string.m_fail_ecg_unclear))
                     kind == Kind.ECG && !ecg.started && elapsed >= 60 ->
-                        fail("The watch didn't feel your finger. Rest a fingertip on the top key and try again")
+                        fail(Problem.NO_CONTACT, context.getString(R.string.m_fail_no_finger))
                     kind == Kind.ECG -> trySend(Measuring.Going(ecg.progress, hint))
                     kind == Kind.BREATHE && elapsed >= length -> {
                         val clean = steady(beats)
@@ -322,7 +355,7 @@ class Sensors(private val context: Context) {
                     kind == Kind.BREATHE -> trySend(Measuring.Going(progress(), null))
                     kind == Kind.HRV && locked > 0 && System.currentTimeMillis() - locked >= kind.seconds * 1000L -> {
                         val clean = steady(beats)
-                        if (clean.size < 30) fail("The watch couldn't count enough beats. Sit still and try again")
+                        if (clean.size < 30) fail(Problem.MOTION, context.getString(R.string.m_fail_few_beats))
                         else finish(buildMap {
                             put("sdnn", sdnn(clean).round1())
                             put("rmssd", rmssd(clean).round1())
@@ -330,10 +363,9 @@ class Sensors(private val context: Context) {
                             put("beats", clean.size)
                         })
                     }
-                    kind != Kind.HRV && kind != Kind.HEART && elapsed >= kind.seconds + 20 -> fail(
-                        if (kind == Kind.SKIN) "The watch couldn't read your skin temperature. Wear it snugly and try again"
-                        else "It took too long. Try again"
-                    )
+                    kind != Kind.HRV && kind != Kind.HEART && elapsed >= kind.seconds + 20 ->
+                        if (kind == Kind.SKIN) fail(Problem.NO_CONTACT, context.getString(R.string.m_fail_skin))
+                        else fail(Problem.OTHER, context.getString(R.string.m_fail_slow))
                     else -> trySend(Measuring.Going(progress(), hint))
                 }
             }
@@ -353,10 +385,11 @@ class Sensors(private val context: Context) {
          * Galaxios's own estimate, from how much the heartbeat varies at rest: a calm body varies
          * it more. Samsung's stress score stays inside Samsung Health.
          */
-        fun stress(rmssd: Float): String = when {
-            rmssd >= 40 -> "Low"
-            rmssd >= 20 -> "Medium"
-            else -> "High"
+        @StringRes
+        fun stress(rmssd: Float): Int = when {
+            rmssd >= 40 -> R.string.stress_low
+            rmssd >= 20 -> R.string.stress_medium
+            else -> R.string.stress_high
         }
 
         fun Float.round1() = (this * 10).roundToInt() / 10f

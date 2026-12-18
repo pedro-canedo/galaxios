@@ -219,6 +219,23 @@ private fun CapsuleButton(
 fun CircleButton(
     @DrawableRes icon: Int, label: String, color: Color = Color.White, size: Dp = 52.dp,
     filled: Boolean = false, enabled: Boolean = true, showLabel: Boolean = false, onClick: () -> Unit
+) = CircleButton(label, color, size, filled, enabled, showLabel, onClick) { tint, modifier ->
+    Icon(painterResource(icon), label, modifier, tint = tint)
+}
+
+/** The same button, with one of Elo's own symbols. */
+@Composable
+fun CircleButton(
+    icon: ImageVector, label: String, color: Color = Elo.Action, size: Dp = 52.dp,
+    filled: Boolean = false, enabled: Boolean = true, showLabel: Boolean = false, onClick: () -> Unit
+) = CircleButton(label, color, size, filled, enabled, showLabel, onClick) { tint, modifier ->
+    Icon(icon, label, modifier, tint = tint)
+}
+
+@Composable
+private fun CircleButton(
+    label: String, color: Color, size: Dp, filled: Boolean, enabled: Boolean, showLabel: Boolean,
+    onClick: () -> Unit, symbol: @Composable (Color, Modifier) -> Unit
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
@@ -226,11 +243,8 @@ fun CircleButton(
                 .background(if (filled) color else Elo.Surface, CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            val symbol = if (filled) contentOn(color) else color
-            Icon(
-                painterResource(icon), label, Modifier.size(size * 0.46f),
-                tint = if (enabled) symbol else symbol.copy(alpha = 0.35f)
-            )
+            val tint = if (filled) contentOn(color) else color
+            symbol(if (enabled) tint else tint.copy(alpha = 0.35f), Modifier.size(size * 0.46f))
         }
         if (showLabel) Text(
             label, style = MaterialTheme.typography.caption3, maxLines = 1, modifier = Modifier.padding(top = 4.dp)

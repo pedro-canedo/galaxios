@@ -5,60 +5,76 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
-import android.view.WindowManager
 import android.os.VibrationEffect
 import android.os.Vibrator
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.keyframes
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.shape.CircleShape
-import kotlinx.coroutines.delay
-import androidx.compose.ui.platform.LocalContext
-import com.watchbridge.ui.components.SwitchRow
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.wear.compose.material.Icon
 import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
+import androidx.wear.compose.navigation.SwipeDismissableNavHost
+import androidx.wear.compose.navigation.composable
+import androidx.wear.compose.navigation.rememberSwipeDismissableNavController
+import com.watchbridge.R
 import com.watchbridge.ui.components.CapsuleButton
+import com.watchbridge.ui.components.CircleButton
 import com.watchbridge.ui.components.Footnote
+import com.watchbridge.ui.components.NavigationRow
 import com.watchbridge.ui.components.Ring
+import com.watchbridge.ui.components.SwitchRow
 import com.watchbridge.ui.components.WatchList
 import com.watchbridge.ui.components.WatchScreen
-import com.watchbridge.ui.theme.SystemColors
+import com.watchbridge.ui.theme.Elo
+import com.watchbridge.ui.theme.EloIcons
+import com.watchbridge.ui.theme.NumberStyle
 import com.watchbridge.ui.theme.WatchBridgeTheme
+import kotlinx.coroutines.delay
 import org.json.JSONObject
+import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 /**
- * Galaxios Health's one screen: the measurements, or one measurement when Galaxios opened it
- * for the iPhone. Readings go to Galaxios, which sends them on to the iPhone.
+ * Elo Health: the measurements, or one measurement when Elo opened it for the iPhone. Readings go
+ * to Elo, which sends them on to the iPhone. The profile for body composition can be filled in
+ * here, on the watch.
  */
 class MeasureActivity : ComponentActivity() {
     private lateinit var sensors: Sensors
-    private var kind by mutableStateOf<Kind?>(null)
-    private var profile: Profile? = null
     /** For breathing, when the iPhone chose. */
     private var minutes = 0
+    private var asked by mutableStateOf<Kind?>(null)
     private val askSensors = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -72,14 +88,34 @@ class MeasureActivity : ComponentActivity() {
         if (checkSelfPermission(Manifest.permission.BODY_SENSORS) != PackageManager.PERMISSION_GRANTED) {
             askSensors.launch(Manifest.permission.BODY_SENSORS)
         }
+        val start = asked?.let { if (it == Kind.BREATHE) "breathe" else "measure/${it.name}" } ?: "menu"
+        val fromIphone = asked != null
         setContent {
             WatchBridgeTheme {
-                val current = kind
-                val close = { if (intent.getStringExtra(EXTRA_KIND) != null) finish() else kind = null }
-                when (current) {
-                    null -> Menu(lastReadings(this)) { kind = it }
-                    Kind.BREATHE -> Breathe(sensors, minutes, onReading = ::deliver, onClose = close)
-                    else -> Measure(current, sensors, profile, onReading = ::deliver, onClose = close)
+                val nav = rememberSwipeDismissableNavController()
+                val close = { if (fromIphone && nav.previousBackStackEntry == null) finish() else nav.popBackStack() }
+                SwipeDismissableNavHost(nav, start) {
+                    composable("menu") {
+                        Menu(lastReadings(this@MeasureActivity), onProfile = { nav.navigate("profile") }) { kind ->
+                            nav.navigate(if (kind == Kind.BREATHE) "breathe" else "measure/${kind.name}")
+                        }
+                    }
+                    composable("measure/{kind}") { entry ->
+                        val kind = Kind.valueOf(entry.arguments?.getString("kind") ?: Kind.HEART.name)
+                        Measure(
+                            kind, sensors, profile(this@MeasureActivity), onReading = ::deliver, onClose = { close() },
+                            onProfile = { nav.navigate("profile") }
+                        )
+                    }
+                    composable("breathe") {
+                        Breathe(sensors, minutes, onReading = ::deliver, onClose = { close() })
+                    }
+                    composable("profile") {
+                        ProfileScreen(onEdit = { nav.navigate("edit") })
+                    }
+                    composable("edit") {
+                        EditProfile(onSaved = { nav.popBackStack() })
+                    }
                 }
             }
         }
@@ -98,16 +134,16 @@ class MeasureActivity : ComponentActivity() {
 
     private fun read(intent: Intent) {
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
-        if (intent.hasExtra(EXTRA_HEIGHT)) prefs.edit()
+        // The iPhone's profile, from Apple Health, unless one was filled in on the watch
+        if (intent.hasExtra(EXTRA_HEIGHT) && !prefs.getBoolean(FROM_WATCH, false)) prefs.edit()
             .putFloat(EXTRA_HEIGHT, intent.getFloatExtra(EXTRA_HEIGHT, 0f))
             .putFloat(EXTRA_WEIGHT, intent.getFloatExtra(EXTRA_WEIGHT, 0f))
             .putBoolean(EXTRA_MALE, intent.getBooleanExtra(EXTRA_MALE, true))
             .putInt(EXTRA_AGE, intent.getIntExtra(EXTRA_AGE, 30))
             .apply()
-        profile = profile(this)
         minutes = intent.getIntExtra(EXTRA_MINUTES, 0)
-        intent.getStringExtra(EXTRA_KIND)?.let { name -> Kind.entries.firstOrNull { it.name.equals(name, true) && it.onDemand } }
-            ?.let { kind = it }
+        asked = intent.getStringExtra(EXTRA_KIND)
+            ?.let { name -> Kind.entries.firstOrNull { it.name.equals(name, true) && it.onDemand } }
     }
 
     private fun deliver(reading: Reading) = Galaxios.deliver(this, reading)
@@ -124,6 +160,8 @@ class MeasureActivity : ComponentActivity() {
         const val EXTRA_AGE = "age"
         const val EXTRA_MINUTES = "minutes"
         private const val PREFS = "health"
+        /** The profile was filled in on the watch: the iPhone's doesn't replace it. */
+        const val FROM_WATCH = "profile_from_watch"
 
         fun profile(context: Context): Profile? {
             val prefs = context.getSharedPreferences(PREFS, MODE_PRIVATE)
@@ -133,6 +171,19 @@ class MeasureActivity : ComponentActivity() {
             ).takeIf { it.height > 50 && it.weight > 20 }
         }
 
+        fun saveProfile(context: Context, profile: Profile, fromWatch: Boolean) {
+            context.getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putFloat(EXTRA_HEIGHT, profile.height).putFloat(EXTRA_WEIGHT, profile.weight)
+                .putBoolean(EXTRA_MALE, profile.male).putInt(EXTRA_AGE, profile.age)
+                .putBoolean(FROM_WATCH, fromWatch).apply()
+        }
+
+        fun isFromWatch(context: Context) =
+            context.getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(FROM_WATCH, false)
+
+        fun useIphoneProfile(context: Context) =
+            context.getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(FROM_WATCH, false).apply()
+
         fun lastReadings(context: Context): Map<Kind, String> {
             val prefs = context.getSharedPreferences(PREFS, MODE_PRIVATE)
             return Kind.entries.mapNotNull { kind ->
@@ -141,7 +192,7 @@ class MeasureActivity : ComponentActivity() {
                         val json = JSONObject(saved)
                         val values = json.keys().asSequence().filter { it !in setOf("id", "kind", "at") }
                             .associateWith { json.get(it) as Number }
-                        kind to Reading(kind, json.getLong("at") * 1000, values).headline
+                        kind to Reading(kind, json.getLong("at") * 1000, values).value(context)
                     }.getOrNull()
                 }
             }.toMap()
@@ -149,126 +200,212 @@ class MeasureActivity : ComponentActivity() {
     }
 }
 
-private fun Kind.color(): Color = when (this) {
-    Kind.HEART -> SystemColors.Red
-    Kind.OXYGEN -> SystemColors.Teal
-    Kind.SKIN -> SystemColors.Orange
-    Kind.HRV -> SystemColors.Indigo
-    Kind.BODY -> SystemColors.Green
-    Kind.ECG -> SystemColors.Pink
-    Kind.BREATHE -> SystemColors.Teal
-    Kind.NIGHT -> SystemColors.Indigo
-    Kind.SWEAT -> SystemColors.Orange
+/** What to do, in a few words, while it measures. */
+private fun Kind.how(): Int = when (this) {
+    Kind.HEART -> R.string.how_heart
+    Kind.OXYGEN -> R.string.how_oxygen
+    Kind.SKIN -> R.string.how_skin
+    Kind.HRV -> R.string.how_hrv
+    Kind.BODY -> R.string.how_body
+    Kind.ECG -> R.string.how_ecg
+    Kind.BREATHE, Kind.NIGHT, Kind.SWEAT -> R.string.how_breathe
 }
 
-private fun Kind.how(): String = when (this) {
-    Kind.HEART -> "Keep still until it finds your pulse, about 20 seconds."
-    Kind.OXYGEN -> "Rest your arm on a table, with the watch snug above the wrist bone, and keep still for 30 seconds."
-    Kind.SKIN -> "Wear the watch snugly for a few seconds."
-    Kind.HRV -> "Sit still and breathe normally. It measures for a minute once it finds your pulse."
-    Kind.BODY -> "Hold your arms away from your body, and touch the two keys with your middle and ring fingers until it's done."
-    Kind.ECG -> "Rest your arm on a table and a fingertip of the other hand on the top key for 30 seconds."
-    Kind.BREATHE -> "Breathe in as the circle grows, and out as it shrinks."
-    Kind.NIGHT, Kind.SWEAT -> ""
-}
+/** Those that need the arm or fingers placed first wait for Start; the others begin at once. */
+private val Kind.startsAtOnce get() = this == Kind.HEART || this == Kind.SKIN
 
 @Composable
-private fun Menu(last: Map<Kind, String>, onStart: (Kind) -> Unit) {
+private fun Menu(last: Map<Kind, String>, onProfile: () -> Unit, onStart: (Kind) -> Unit) {
     val context = LocalContext.current
     var night by remember { mutableStateOf(Night.settings(context)) }
-    WatchList("Health") {
-        Kind.entries.filter { it.onDemand }.forEach { kind ->
-            item { CapsuleButton(kind.title, kind.color()) { onStart(kind) } }
-            last[kind]?.let { item { Footnote("Last: $it") } }
+    WatchList(stringResource(R.string.measure_title)) {
+        Kind.entries.filter { it.onDemand && it != Kind.BREATHE }.forEach { kind ->
+            item {
+                val seconds = stringResource(R.string.unit_seconds, kind.seconds)
+                val detail = last[kind]?.let { "$seconds\n" + stringResource(R.string.measure_last, it) } ?: seconds
+                NavigationRow(stringResource(kind.title), EloIcons.Pulse, detail) { onStart(kind) }
+            }
+        }
+        item {
+            NavigationRow(stringResource(R.string.kind_breathe), EloIcons.Moon, stringResource(R.string.breathe_detail)) {
+                onStart(Kind.BREATHE)
+            }
+        }
+        item {
+            val profile = MeasureActivity.profile(context)
+            NavigationRow(
+                stringResource(R.string.profile_title), EloIcons.User,
+                profile?.let { summary(context, it) } ?: stringResource(R.string.profile_missing_short),
+                onClick = onProfile
+            )
         }
         item {
             SwitchRow(
-                "Overnight", night.on,
-                "HRV and temperature, %d:%02d–%d:%02d".format(night.start / 60, night.start % 60, night.end / 60, night.end % 60)
+                stringResource(R.string.night_title), night.on,
+                stringResource(R.string.night_detail, clock(night.start), clock(night.end))
             ) { on ->
                 night = night.copy(on = on)
                 Night.set(context, night)
             }
         }
-        last[Kind.NIGHT]?.let { item { Footnote("Last night: $it") } }
-        item {
-            Footnote("Readings go to your iPhone's Health through Galaxios. Overnight tracking uses more battery; set its hours on the iPhone. Stress is Galaxios's own estimate from your heart rate variability. For fitness, not for medical use.")
+        last[Kind.NIGHT]?.let { item { Footnote(stringResource(R.string.night_last, it)) } }
+        item { Footnote(stringResource(R.string.measure_footnote)) }
+    }
+}
+
+private fun clock(minutes: Int) = "%d:%02d".format(minutes / 60, minutes % 60)
+
+private fun summary(context: Context, profile: Profile) = context.getString(
+    R.string.profile_summary, profile.height.roundToInt(), weight(profile.weight)
+)
+
+private fun weight(kg: Float) = if (kg % 1f == 0f) "%d".format(kg.toInt()) else "%.1f".format(kg)
+
+/** The title and the words under it, centered, as every Elo screen that isn't a list. */
+@Composable
+private fun Centered(content: @Composable () -> Unit) = WatchScreen {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)
+    ) { content() }
+}
+
+@Composable
+private fun Title(text: String) =
+    Text(text, style = MaterialTheme.typography.title2, textAlign = TextAlign.Center)
+
+@Composable
+private fun Body(text: String) = Text(
+    text, style = MaterialTheme.typography.caption2, textAlign = TextAlign.Center, color = Elo.Label,
+    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+)
+
+/** Seconds left, in a mint ring that closes as they run out. */
+@Composable
+private fun Countdown(progress: Float, seconds: Int, size: Int = 60) {
+    val left = ceil(seconds * (1 - progress)).toInt().coerceAtLeast(1)
+    Ring(progress, Elo.Confirm, Modifier.size(size.dp), width = 6.dp) {
+        Text(stringResource(R.string.unit_seconds, left), style = MaterialTheme.typography.title3)
+    }
+}
+
+@Composable
+private fun Measure(
+    kind: Kind, sensors: Sensors, profile: Profile?, onReading: (Reading) -> Unit, onClose: () -> Unit,
+    onProfile: () -> Unit
+) {
+    val context = LocalContext.current
+    var state by remember(kind) { mutableStateOf<Measuring?>(null) }
+    var started by remember(kind) { mutableStateOf(kind.startsAtOnce) }
+    var attempt by remember(kind) { mutableIntStateOf(0) }
+
+    if (started) LaunchedEffect(kind, attempt) {
+        sensors.measure(kind, profile).collect {
+            state = it
+            when (it) {
+                is Measuring.Done -> { onReading(it.reading); pulse(context, 1) }
+                is Measuring.Failed -> pulse(context, 2)
+                else -> {}
+            }
+        }
+    }
+
+    Centered {
+        when (val now = state) {
+            null -> {
+                Title(stringResource(kind.title))
+                if (started) Countdown(0f, kind.seconds)
+                Body(stringResource(kind.how()))
+                if (started) CapsuleButton(stringResource(R.string.action_cancel), onClick = onClose)
+                else CapsuleButton(stringResource(R.string.action_start), EloIcons.Play) { started = true }
+            }
+            is Measuring.Going -> {
+                Title(stringResource(kind.title))
+                Countdown(now.progress, kind.seconds)
+                Body(now.hint ?: stringResource(kind.how()))
+                CapsuleButton(stringResource(R.string.action_cancel), onClick = onClose)
+            }
+            is Measuring.Done -> Result(now.reading, onClose)
+            is Measuring.Failed -> Failure(now, onClose, onProfile) {
+                state = null
+                attempt++
+                started = kind.startsAtOnce
+            }
         }
     }
 }
 
-/** Slow breathing, six breaths a minute: four seconds in, six out. */
 @Composable
-private fun Breathe(sensors: Sensors, preset: Int, onReading: (Reading) -> Unit, onClose: () -> Unit) {
-    val color = Kind.BREATHE.color()
-    var length by remember { mutableStateOf(preset.takeIf { it in 1..10 }) }
-    var state by remember { mutableStateOf<Measuring?>(null) }
+private fun Result(reading: Reading, onClose: () -> Unit) {
     val context = LocalContext.current
-
-    val chosen = length
-    if (chosen != null) LaunchedEffect(chosen) {
-        sensors.measure(Kind.BREATHE, null, chosen * 60).collect {
-            state = it
-            if (it is Measuring.Done) onReading(it.reading)
-        }
+    Title(stringResource(reading.kind.title))
+    Text(reading.value(context), style = NumberStyle.copy(fontSize = 32.sp), textAlign = TextAlign.Center)
+    reading.caption(context)?.let {
+        Text(it, style = MaterialTheme.typography.caption2, color = Elo.SecondaryLabel, textAlign = TextAlign.Center)
     }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(EloIcons.Check, null, Modifier.size(14.dp), tint = Elo.Confirm)
+        Text(
+            stringResource(R.string.result_saved), style = MaterialTheme.typography.caption1, color = Elo.Confirm,
+            modifier = Modifier.padding(start = 4.dp)
+        )
+    }
+    reading.trace()?.let { (trace, hz) -> Trace(trace, hz) }
+    CapsuleButton(stringResource(R.string.action_done), onClick = onClose)
+}
 
-    WatchScreen(color) {
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 22.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            when (val now = state) {
-                is Measuring.Done -> {
-                    Text("Well Done", style = MaterialTheme.typography.title3)
-                    Text(now.reading.headline, style = MaterialTheme.typography.title2, color = color)
-                    now.reading.values["rmssd"]?.let { Footnote("${Sensors.stress(it.toFloat())} stress afterwards") }
-                    Footnote("Saved as Mindful Minutes")
-                    CapsuleButton("Done", color, onClick = onClose)
-                }
-                is Measuring.Failed -> {
-                    Text(now.message, style = MaterialTheme.typography.caption2, textAlign = TextAlign.Center)
-                    CapsuleButton("Close", null, onClick = onClose)
-                }
-                else -> if (chosen == null) {
-                    Text("Breathe", style = MaterialTheme.typography.title3)
-                    listOf(1, 3, 5).forEach { minutes ->
-                        CapsuleButton("$minutes min", if (minutes == 1) color else null) { length = minutes }
-                    }
-                } else {
-                    val transition = rememberInfiniteTransition(label = "breath")
-                    val size by transition.animateFloat(
-                        0.45f, 1f,
-                        infiniteRepeatable(
-                            keyframes {
-                                durationMillis = 10_000
-                                0.45f at 0 using FastOutSlowInEasing
-                                1f at 4_000 using FastOutSlowInEasing
-                                0.45f at 10_000
-                            }
-                        ),
-                        label = "size"
-                    )
-                    var phase by remember { mutableStateOf(true) }
-                    LaunchedEffect(Unit) {
-                        while (true) {
-                            phase = true
-                            tick(context)
-                            delay(4_000)
-                            phase = false
-                            tick(context)
-                            delay(6_000)
-                        }
-                    }
-                    Box(Modifier.size(110.dp), contentAlignment = Alignment.Center) {
-                        Box(Modifier.size(110.dp * size).background(color.copy(alpha = 0.55f), CircleShape))
-                    }
-                    Text(if (phase) "Breathe in" else "Breathe out", style = MaterialTheme.typography.caption1)
-                    CapsuleButton("End", null, onClick = onClose)
-                }
-            }
+/** Three seconds from the middle of the ECG, in coral. */
+@Composable
+private fun Trace(trace: FloatArray, hz: Float) {
+    val count = (hz * 3).toInt().coerceAtMost(trace.size)
+    if (count < 10) return
+    val from = (trace.size - count) / 2
+    val part = trace.copyOfRange(from, from + count)
+    val mean = part.average().toFloat()
+    val span = part.maxOf { kotlin.math.abs(it - mean) }.coerceAtLeast(0.1f)
+    Canvas(Modifier.fillMaxWidth().height(30.dp)) {
+        val path = Path()
+        part.forEachIndexed { i, v ->
+            val x = size.width * i / (count - 1)
+            val y = size.height / 2 - (v - mean) / span * size.height / 2
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
         }
+        drawPath(path, Elo.Attention, style = Stroke(1.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawLine(Elo.Track, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
+    }
+}
+
+@Composable
+private fun Failure(failed: Measuring.Failed, onClose: () -> Unit, onProfile: () -> Unit, onRetry: () -> Unit) {
+    Icon(EloIcons.Warn, null, Modifier.size(26.dp), tint = Elo.Attention)
+    Title(
+        stringResource(
+            when (failed.problem) {
+                Problem.NO_CONTACT -> R.string.fail_no_contact
+                Problem.MOTION -> R.string.fail_motion
+                Problem.NO_PROFILE -> R.string.fail_no_profile
+                Problem.UNAVAILABLE -> R.string.fail_unavailable
+                Problem.OTHER -> R.string.fail_other
+            }
+        )
+    )
+    Body(failed.message)
+    when (failed.problem) {
+        Problem.NO_PROFILE -> CapsuleButton(stringResource(R.string.profile_title), EloIcons.User, onClick = onProfile)
+        Problem.UNAVAILABLE -> CapsuleButton(stringResource(R.string.action_done), onClick = onClose)
+        else -> CapsuleButton(stringResource(R.string.action_retry), EloIcons.Refresh, onClick = onRetry)
+    }
+}
+
+/** One pulse when it's done, two when it fails. */
+private fun pulse(context: Context, times: Int) {
+    runCatching {
+        val vibrator = context.getSystemService(Vibrator::class.java) ?: return
+        vibrator.vibrate(
+            if (times == 1) VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK)
+            else VibrationEffect.createPredefined(VibrationEffect.EFFECT_DOUBLE_CLICK)
+        )
     }
 }
 
@@ -279,49 +416,154 @@ private fun tick(context: Context) {
     }
 }
 
+/** Slow breathing, six breaths a minute: four seconds in, six out. */
 @Composable
-private fun Measure(
-    kind: Kind, sensors: Sensors, profile: Profile?, onReading: (Reading) -> Unit, onClose: () -> Unit
-) {
-    var state by remember(kind) { mutableStateOf<Measuring?>(null) }
-    var started by remember(kind) { mutableStateOf(kind == Kind.SKIN || kind == Kind.HEART) }
+private fun Breathe(sensors: Sensors, preset: Int, onReading: (Reading) -> Unit, onClose: () -> Unit) {
+    var length by remember { mutableStateOf(preset.takeIf { it in 1..10 }) }
+    var state by remember { mutableStateOf<Measuring?>(null) }
+    val context = LocalContext.current
 
-    if (started) LaunchedEffect(kind) {
-        sensors.measure(kind, profile).collect {
+    val chosen = length
+    if (chosen != null) LaunchedEffect(chosen) {
+        sensors.measure(Kind.BREATHE, null, chosen * 60).collect {
             state = it
-            if (it is Measuring.Done) onReading(it.reading)
+            if (it is Measuring.Done) { onReading(it.reading); pulse(context, 1) }
         }
     }
 
-    WatchScreen(kind.color()) {
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 22.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(kind.title, style = MaterialTheme.typography.title3, textAlign = TextAlign.Center)
-            when (val now = state) {
-                null -> {
-                    Text(kind.how(), style = MaterialTheme.typography.caption2, textAlign = TextAlign.Center)
-                    if (!started) CapsuleButton("Start", kind.color()) { started = true }
-                }
-                is Measuring.Going -> {
-                    Ring(now.progress, kind.color(), Modifier.size(64.dp), width = 7.dp) {
-                        Text("${(now.progress * 100).toInt()}%", style = MaterialTheme.typography.caption1)
-                    }
-                    Text(now.hint ?: kind.how(), style = MaterialTheme.typography.caption2, textAlign = TextAlign.Center)
-                    CapsuleButton("Cancel", null, onClick = onClose)
-                }
-                is Measuring.Done -> {
-                    Text(now.reading.headline, style = MaterialTheme.typography.title1, color = kind.color())
-                    Footnote(if (kind == Kind.ECG) "The recording goes to your iPhone as a PDF" else "Sent to your iPhone")
-                    CapsuleButton("Done", kind.color(), onClick = onClose)
-                }
-                is Measuring.Failed -> {
-                    Text(now.message, style = MaterialTheme.typography.caption2, textAlign = TextAlign.Center)
-                    CapsuleButton("Try Again", kind.color()) { state = null; started = false }
+    if (chosen == null) {
+        WatchList(stringResource(R.string.kind_breathe)) {
+            listOf(1, 3, 5).forEach { minutes ->
+                item {
+                    CapsuleButton(
+                        stringResource(R.string.unit_min, minutes), color = if (minutes == 1) Elo.Action else null
+                    ) { length = minutes }
                 }
             }
+            item { Footnote(stringResource(R.string.how_breathe)) }
+        }
+        return
+    }
+
+    Centered {
+        when (val now = state) {
+            is Measuring.Done -> {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(EloIcons.Check, null, Modifier.size(14.dp), tint = Elo.Confirm)
+                    Text(
+                        androidx.compose.ui.res.pluralStringResource(R.plurals.breathe_done, chosen, chosen),
+                        style = MaterialTheme.typography.caption1, color = Elo.Confirm,
+                        modifier = Modifier.padding(start = 4.dp)
+                    )
+                }
+                now.reading.values["rmssd"]?.let {
+                    Body(stringResource(R.string.breathe_stress, stringResource(Sensors.stress(it.toFloat()))))
+                }
+                CapsuleButton(stringResource(R.string.action_done), onClick = onClose)
+            }
+            is Measuring.Failed -> Failure(now, onClose, onClose, onClose)
+            else -> {
+                var inhale by remember { mutableStateOf(true) }
+                var second by remember { mutableIntStateOf(0) }
+                LaunchedEffect(Unit) {
+                    while (true) {
+                        inhale = true
+                        tick(context)
+                        for (s in 0 until 4) { second = s; delay(1_000) }
+                        inhale = false
+                        tick(context)
+                        for (s in 0 until 6) { second = s; delay(1_000) }
+                    }
+                }
+                val total = if (inhale) 4 else 6
+                Title(stringResource(if (inhale) R.string.breathe_in else R.string.breathe_out))
+                Ring(
+                    if (inhale) (second + 1) / 4f else 1f - (second + 1) / 6f, Elo.Confirm,
+                    Modifier.size(64.dp), width = 6.dp
+                ) {
+                    Text(stringResource(R.string.unit_seconds, total - second), style = MaterialTheme.typography.title3)
+                }
+                CapsuleButton(stringResource(R.string.action_end), onClick = onClose)
+            }
+        }
+    }
+}
+
+/** The height, weight, sex and age that body composition needs. */
+@Composable
+private fun ProfileScreen(onEdit: () -> Unit) {
+    val context = LocalContext.current
+    val profile = remember { MeasureActivity.profile(context) }
+    var fromWatch by remember { mutableStateOf(MeasureActivity.isFromWatch(context)) }
+    Centered {
+        Title(stringResource(R.string.profile_title))
+        if (profile == null) {
+            Body(stringResource(R.string.profile_missing))
+            CapsuleButton(stringResource(R.string.profile_fill), EloIcons.User, onClick = onEdit)
+        } else {
+            Text(summary(context, profile), style = MaterialTheme.typography.body2)
+            Text(
+                stringResource(if (profile.male) R.string.profile_male else R.string.profile_female),
+                style = MaterialTheme.typography.body2
+            )
+            Text(stringResource(R.string.profile_age_value, profile.age), style = MaterialTheme.typography.body2)
+            CapsuleButton(stringResource(R.string.profile_edit), onClick = onEdit)
+            Footnote(stringResource(if (fromWatch) R.string.profile_from_watch else R.string.profile_from_iphone))
+            if (fromWatch) CapsuleButton(stringResource(R.string.profile_use_iphone), color = null) {
+                MeasureActivity.useIphoneProfile(context)
+                fromWatch = false
+            }
+        }
+    }
+}
+
+/** Each value with minus and plus; sex with two choices. Saved on the watch, ahead of the iPhone's. */
+@Composable
+private fun EditProfile(onSaved: () -> Unit) {
+    val context = LocalContext.current
+    val start = remember { MeasureActivity.profile(context) ?: Profile(170f, 70f, true, 30) }
+    var height by remember { mutableIntStateOf(start.height.roundToInt()) }
+    var weight by remember { mutableStateOf(start.weight) }
+    var male by remember { mutableStateOf(start.male) }
+    var age by remember { mutableIntStateOf(start.age) }
+
+    WatchList(stringResource(R.string.profile_title)) {
+        item {
+            Stepper(stringResource(R.string.profile_height), stringResource(R.string.unit_cm, height),
+                onMinus = { height = (height - 1).coerceAtLeast(100) }, onPlus = { height = (height + 1).coerceAtMost(230) })
+        }
+        item {
+            Stepper(stringResource(R.string.profile_weight), stringResource(R.string.unit_kg, weight(weight)),
+                onMinus = { weight = (weight - 0.5f).coerceAtLeast(30f) }, onPlus = { weight = (weight + 0.5f).coerceAtMost(250f) })
+        }
+        item {
+            Stepper(stringResource(R.string.profile_age), stringResource(R.string.profile_age_value, age),
+                onMinus = { age = (age - 1).coerceAtLeast(10) }, onPlus = { age = (age + 1).coerceAtMost(100) })
+        }
+        item { SwitchRow(stringResource(R.string.profile_male), male) { male = true } }
+        item { SwitchRow(stringResource(R.string.profile_female), !male) { male = false } }
+        item {
+            CapsuleButton(stringResource(R.string.action_save), EloIcons.Check) {
+                MeasureActivity.saveProfile(context, Profile(height.toFloat(), weight, male, age), fromWatch = true)
+                pulse(context, 1)
+                onSaved()
+            }
+        }
+        item { Footnote(stringResource(R.string.profile_note)) }
+    }
+}
+
+@Composable
+private fun Stepper(label: String, value: String, onMinus: () -> Unit, onPlus: () -> Unit) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label, style = MaterialTheme.typography.caption1, color = Elo.SecondaryLabel)
+        Row(
+            Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            CircleButton(EloIcons.Minus, stringResource(R.string.action_less), size = 40.dp, onClick = onMinus)
+            Text(value, style = NumberStyle.copy(fontSize = 22.sp), textAlign = TextAlign.Center)
+            CircleButton(EloIcons.Plus, stringResource(R.string.action_more), size = 40.dp, onClick = onPlus)
         }
     }
 }
