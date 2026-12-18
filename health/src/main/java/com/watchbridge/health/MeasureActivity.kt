@@ -432,6 +432,15 @@ private fun Body(text: String) = Text(
     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
 )
 
+/** Readings that agree so far, of the three wanted, in the same ring. */
+@Composable
+private fun Readings(done: Int, size: Int = 60) {
+    val shown by androidx.compose.animation.core.animateFloatAsState(done / 3f, label = "readings")
+    Ring(shown, Elo.Confirm, Modifier.size(size.dp), width = 6.dp) {
+        Text(stringResource(R.string.unit_of, done.coerceIn(0, 3), 3), style = MaterialTheme.typography.title3)
+    }
+}
+
 /** Seconds left, in a mint ring that closes as they run out. */
 @Composable
 private fun Countdown(progress: Float, seconds: Int, size: Int = 60) {
@@ -501,7 +510,9 @@ private fun Measure(
             }
             now is Measuring.Going -> {
                 Title(stringResource(kind.title))
-                Countdown(now.progress, kind.seconds)
+                // Body composition counts readings, about a second each, not seconds
+                if (kind == Kind.BODY) Readings((now.progress * 3).roundToInt())
+                else Countdown(now.progress, kind.seconds)
                 Body(now.hint ?: stringResource(kind.how()))
                 CapsuleButton(stringResource(R.string.action_cancel), onClick = onClose)
             }

@@ -91,7 +91,8 @@ data class Reading(
         Kind.HRV -> context.getString(
             R.string.result_hrv, context.getString(Sensors.stress(values["rmssd"]!!.toFloat()))
         )
-        Kind.BODY -> context.getString(R.string.result_body)
+        Kind.BODY -> values["spread"]?.let { context.getString(R.string.result_body_spread, it.toFloat()) }
+            ?: context.getString(R.string.result_body)
         Kind.ECG -> context.getString(R.string.result_ecg, values["seconds"]?.toInt() ?: 30)
         Kind.BREATHE -> values["hr"]?.let { context.getString(R.string.unit_bpm, it.toInt()) }
         Kind.NIGHT, Kind.SWEAT -> null
@@ -323,7 +324,14 @@ class Sensors(private val context: Context) {
         var leadOn = false
         // Body composition: the last state the watch gave, and when both fingers first landed
         var bodyStatus: Int? = null
+        var bodyProgress = 0f
+        // Each reading takes about a second: several, while the fingers stay, and three that agree
+        val bodyReads = mutableListOf<Map<String, Number>>()
+        var bodyRefused = 0
+        var rearm = false
         var placedAt = 0L
+        // When the sensor was last (re)started: it gives up quietly if no finger lands soon
+        var armedAt = System.currentTimeMillis()
 
         var ended = false
 
@@ -403,18 +411,43 @@ class Sensors(private val context: Context) {
                 }
                 Kind.BODY -> {
                     val status = point.value(ValueKey.BiaSet.STATUS)
-                    if (status != bodyStatus) Log.i(TAG, "BODY status $status")
+                    val progress = point.value(ValueKey.BiaSet.PROGRESS)
+                    val ohms = point.value(ValueKey.BiaSet.BODY_IMPEDANCE_MAGNITUDE)
+                    val phase = point.value(ValueKey.BiaSet.BODY_IMPEDANCE_DEGREE)
+                    Log.i(TAG, "BODY status $status, progress $progress, impedance $ohms Ω at $phase°")
                     bodyStatus = status
+                    if (progress != null && progress > bodyProgress) bodyProgress = progress
                     val fat = point.value(ValueKey.BiaSet.BODY_FAT_RATIO)
-                    if (status == 0 && fat != null && fat > 0f) finish(buildMap {
-                        put("fat", fat)
-                        point.value(ValueKey.BiaSet.BODY_FAT_MASS)?.let { put("fatMass", it) }
-                        point.value(ValueKey.BiaSet.FAT_FREE_MASS)?.let { put("lean", it) }
-                        point.value(ValueKey.BiaSet.SKELETAL_MUSCLE_MASS)?.let { put("muscle", it) }
-                        point.value(ValueKey.BiaSet.TOTAL_BODY_WATER)?.let { put("water", it) }
-                        point.value(ValueKey.BiaSet.BASAL_METABOLIC_RATE)?.let { put("bmr", it) }
-                        put("weight", profile!!.weight)
-                    }) else hint = when (status) {
+                    // A poor contact still gives numbers, far off: a fat ratio no adult body has, or a
+                    // phase angle no living tissue shows (the watch gives it negative: about -5° to
+                    // -12° through the body, -20° and beyond through a fingertip barely touching).
+                    // Those go back as a bad contact
+                    val plausible = fat != null && fat in 5f..50f &&
+                        (phase == null || abs(phase) in 3f..15f) && (ohms == null || ohms >= 250f)
+                    if (status == 0) Log.i(TAG, "BODY result: fat $fat, ${if (plausible) "kept" else "refused"}")
+                    if (status == 0 && fat != null && fat > 0f && !plausible) {
+                        // A bad touch: try again while the fingers are still there, up to a point
+                        bodyRefused++
+                        if (bodyRefused >= 6) fail(Problem.NO_CONTACT, context.getString(R.string.m_fail_body_contact))
+                        else { rearm = true; hint = context.getString(R.string.m_hint_keys_stay) }
+                    } else if (status == 0 && fat != null && fat > 0f) {
+                        bodyReads += buildMap {
+                            put("fat", fat)
+                            point.value(ValueKey.BiaSet.BODY_FAT_MASS)?.let { put("fatMass", it) }
+                            point.value(ValueKey.BiaSet.FAT_FREE_MASS)?.let { put("lean", it) }
+                            point.value(ValueKey.BiaSet.SKELETAL_MUSCLE_MASS)?.let { put("muscle", it) }
+                            point.value(ValueKey.BiaSet.TOTAL_BODY_WATER)?.let { put("water", it) }
+                            point.value(ValueKey.BiaSet.BASAL_METABOLIC_RATE)?.let { put("bmr", it) }
+                            put("weight", profile!!.weight)
+                        }
+                        val agreed = agreeing(bodyReads)
+                        when {
+                            agreed != null -> finish(agreed)
+                            bodyReads.size >= 6 ->
+                                fail(Problem.MOTION, context.getString(R.string.m_fail_body_spread))
+                            else -> { rearm = true; hint = context.getString(R.string.m_hint_keys_stay) }
+                        }
+                    } else hint = when (status) {
                         4, 10 -> context.getString(R.string.m_hint_tighter)
                         7, 8, 9 -> context.getString(R.string.m_hint_each_key)
                         11 -> context.getString(R.string.m_hint_dry)
@@ -428,7 +461,7 @@ class Sensors(private val context: Context) {
             }
         }
 
-        tracker.setEventListener(object : HealthTracker.TrackerEventListener {
+        val listener = object : HealthTracker.TrackerEventListener {
             override fun onDataReceived(points: MutableList<DataPoint>) = points.forEach(::received)
             override fun onFlushCompleted() {}
             override fun onError(error: HealthTracker.TrackerError) = fail(
@@ -436,7 +469,8 @@ class Sensors(private val context: Context) {
                 if (error == HealthTracker.TrackerError.SDK_POLICY_ERROR) context.getString(R.string.m_fail_dev_mode)
                 else context.getString(R.string.m_fail_no_access)
             )
-        })
+        }
+        tracker.setEventListener(listener)
 
         // The clock: progress, and the end of the measurements that run for a set time
         launch {
@@ -473,7 +507,23 @@ class Sensors(private val context: Context) {
                     kind == Kind.BODY -> {
                         // Every state that comes with advice means the fingers aren't right yet: the
                         // watch says "tighter" even with no finger near the keys
-                        val placed = bodyStatus.let { it != null && it !in BODY_ADVICE }
+                        // 2 comes as soon as it starts, fingers or not; progress means they're on
+                        val placed = bodyReads.isNotEmpty() || bodyRefused > 0 || bodyProgress > 0f ||
+                            bodyStatus.let { it != null && it != 2 && it !in BODY_ADVICE }
+                        // A reading came and another is wanted: start the next one
+                        if (rearm) {
+                            rearm = false
+                            armedAt = System.currentTimeMillis()
+                            runCatching { tracker.unsetEventListener() }
+                            runCatching { tracker.setEventListener(listener) }
+                        }
+                        // No finger yet, and the sensor may have given up: start it again
+                        if (!placed && placedAt == 0L && System.currentTimeMillis() - armedAt >= 10_000) {
+                            armedAt = System.currentTimeMillis()
+                            runCatching { tracker.unsetEventListener() }
+                            runCatching { tracker.setEventListener(listener) }
+                            Log.i(TAG, "BODY restarted")
+                        }
                         if (placed && placedAt == 0L) placedAt = System.currentTimeMillis()
                         val since = if (placedAt > 0) System.currentTimeMillis() - placedAt else 0L
                         when {
@@ -482,7 +532,7 @@ class Sensors(private val context: Context) {
                             placedAt > 0 && since >= (kind.seconds + 20) * 1000L ->
                                 fail(Problem.OTHER, context.getString(R.string.m_fail_slow))
                             else -> trySend(Measuring.Going(
-                                if (placedAt > 0) (since / (kind.seconds * 1000f)).coerceIn(0f, 0.99f) else 0f,
+                                (bodyReads.size / 3f).coerceIn(0f, 0.99f),
                                 hint, placed
                             ))
                         }
@@ -522,6 +572,19 @@ class Sensors(private val context: Context) {
         private const val TAG = "GalaxiosHealth"
 
         const val TAG_PUBLIC = TAG
+
+        /**
+         * Three of the readings within two points of fat of each other: the middle one, with half
+         * their spread as its margin. Null while no three agree.
+         */
+        fun agreeing(reads: List<Map<String, Number>>): Map<String, Number>? {
+            if (reads.size < 3) return null
+            val sorted = reads.sortedBy { it["fat"]!!.toFloat() }
+            val best = (0..sorted.size - 3).minBy { sorted[it + 2]["fat"]!!.toFloat() - sorted[it]["fat"]!!.toFloat() }
+            val range = sorted[best + 2]["fat"]!!.toFloat() - sorted[best]["fat"]!!.toFloat()
+            if (range > 2f) return null
+            return sorted[best + 1] + mapOf("spread" to (range / 2).round1(), "reads" to reads.size)
+        }
 
         /** Body composition's states that come with advice, below: none of them is a good contact. */
         private val BODY_ADVICE = setOf(4, 7, 8, 9, 10, 11, 13, 14, 15, 17, 18)

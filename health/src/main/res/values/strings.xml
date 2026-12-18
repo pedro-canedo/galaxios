@@ -117,4 +117,9 @@
     <string name="place_starts">Starts by itself</string>
     <string name="kind_pressure">Blood Pressure</string>
     <string name="result_pressure">Pulse arrival, for calibration</string>
+    <string name="m_fail_body_contact">The contact wasn\'t good enough for a believable result. Dry your fingers a little, keep your arms off your body, and try again</string>
+    <string name="m_fail_body_spread">The readings didn\'t agree with each other. Keep still, arms off your body, and try again</string>
+    <string name="result_body_spread">Body fat, ±%1$.1f</string>
+    <string name="m_hint_keys_stay">Keep your fingers on the keys</string>
+    <string name="unit_of">%1$d/%2$d</string>
 </resources>

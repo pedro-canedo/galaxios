@@ -117,4 +117,9 @@
     <string name="place_starts">Começa sozinho</string>
     <string name="kind_pressure">Pressão arterial</string>
     <string name="result_pressure">Chegada do pulso, para a calibração</string>
+    <string name="m_fail_body_contact">O contato não foi bom o bastante para um resultado confiável. Seque um pouco os dedos, afaste os braços do corpo e tente de novo.</string>
+    <string name="m_fail_body_spread">As leituras não concordaram entre si. Fique parado, com os braços afastados do corpo, e tente de novo.</string>
+    <string name="result_body_spread">Gordura corporal, ±%1$.1f</string>
+    <string name="m_hint_keys_stay">Mantenha os dedos nos botões</string>
+    <string name="unit_of">%1$d/%2$d</string>
 </resources>
