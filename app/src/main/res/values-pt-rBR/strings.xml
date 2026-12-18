@@ -372,4 +372,15 @@
     <string name="comp_heart">Batimento %1$d</string>
     <string name="comp_sample_event">Almoço com a Ana</string>
     <string name="comp_free">Livre</string>
+    <string name="w_sunny">Ensolarado</string>
+    <string name="w_clear">Céu limpo</string>
+    <string name="w_partly_cloudy">Parcialmente nublado</string>
+    <string name="w_cloudy">Nublado</string>
+    <string name="w_fog">Neblina</string>
+    <string name="w_rain">Chuva</string>
+    <string name="w_snow">Neve</string>
+    <string name="w_storm">Tempestade</string>
+    <string name="w_high_low_feels">%1$d° / %2$d°  Sensação %3$d°</string>
+    <string name="w_high_low">Máx %1$d° Mín %2$d°</string>
+    <string name="w_degrees">%1$d graus, %2$s</string>
 </resources>

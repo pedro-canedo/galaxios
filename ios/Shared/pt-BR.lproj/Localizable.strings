@@ -307,3 +307,14 @@
 "Route" = "Rota";
 "This Week" = "Esta semana";
 "Week of %@" = "Semana de %@";
+"Warm Up" = "Aquecimento";
+"Easy" = "Leve";
+"Aerobic" = "Aeróbico";
+"Threshold" = "Limiar";
+"Maximum" = "Máximo";
+"Average Pace" = "Ritmo médio";
+"Average Speed" = "Velocidade média";
+"of %@ steps" = "de %@ passos";
+"Goal reached" = "Meta atingida";
+"under %@ BPM" = "abaixo de %@ bpm";
+"%@ BPM and up" = "%@ bpm ou mais";

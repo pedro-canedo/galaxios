@@ -141,7 +141,7 @@ private fun CurrentWeather(weather: Weather, time: Long) {
             Text(condition.title, style = MaterialTheme.typography.body2, modifier = Modifier.padding(start = 5.dp))
         }
         Text(
-            "H:${weather.high}°  L:${weather.low}°  Feels ${weather.feelsLike}°",
+            words(R.string.w_high_low_feels, weather.high, weather.low, weather.feelsLike),
             style = MaterialTheme.typography.caption1, modifier = Modifier.padding(bottom = 4.dp)
         )
     }

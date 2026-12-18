@@ -296,7 +296,7 @@ extension Workout {
 }
 
 enum HeartZone {
-    static let names = ["Warm Up", "Easy", "Aerobic", "Threshold", "Maximum"]
+    static var names: [String] { [String(localized: "Warm Up"), String(localized: "Easy"), String(localized: "Aerobic"), String(localized: "Threshold"), String(localized: "Maximum")] }
     static let colors: [Color] = [Color(hex: 0x8E8AA3), Elo.tint, Elo.confirm, Color(hex: 0xFFC27A), Elo.attention]
     private static let limits = [0.6, 0.7, 0.8, 0.9]
 
@@ -307,8 +307,8 @@ enum HeartZone {
     static func range(_ index: Int, max: Int) -> String {
         func limit(_ i: Int) -> Int { Int((Double(max) * limits[i]).rounded(.up)) }
         switch index {
-        case 0: return "under \(limit(0)) BPM"
-        case 4: return "\(limit(3)) BPM and up"
+        case 0: return String(localized: "under \(String(limit(0))) BPM")
+        case 4: return String(localized: "\(String(limit(3))) BPM and up")
         default: return "\(limit(index - 1))–\(limit(index) - 1) BPM"
         }
     }

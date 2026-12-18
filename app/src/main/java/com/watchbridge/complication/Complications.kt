@@ -139,14 +139,14 @@ class WeatherComplication : PhoneComplication() {
     private fun weather(
         type: ComplicationType, temperature: Int, condition: Condition, high: Int, low: Int
     ): ComplicationData? {
-        val description = text("$temperature degrees, ${condition.title}")
+        val description = text(words(R.string.w_degrees, temperature, condition.title))
         val tap = open(GlanceActivity.intent(this, calendar = false))
         return when (type) {
             ComplicationType.SHORT_TEXT -> ShortTextComplicationData.Builder(text("$temperature°"), description)
                 .setMonochromaticImage(image(condition.icon)).setTapAction(tap).build()
             ComplicationType.LONG_TEXT -> LongTextComplicationData.Builder(
                 text("$temperature° ${condition.title}"), description
-            ).setTitle(text("H:$high° L:$low°")).setMonochromaticImage(image(condition.icon)).setTapAction(tap).build()
+            ).setTitle(text(words(R.string.w_high_low, high, low))).setMonochromaticImage(image(condition.icon)).setTapAction(tap).build()
             else -> null
         }
     }

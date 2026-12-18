@@ -37,6 +37,7 @@ import com.watchbridge.ui.components.Ring
 import com.watchbridge.ui.components.SwitchRow
 import com.watchbridge.ui.components.WatchList
 import com.watchbridge.ui.theme.NumberStyle
+import com.watchbridge.ui.theme.Elo
 import com.watchbridge.ui.theme.SystemColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -85,7 +86,7 @@ fun HealthScreen() {
         }
     }
 
-    WatchList(if (enabled) null else words(R.string.health_title), SystemColors.Pink) {
+    WatchList(if (enabled) null else words(R.string.health_title), Elo.Action) {
         if (enabled) {
             item { StepRing(health.steps, goal) }
             item {
@@ -139,10 +140,10 @@ fun HealthScreen() {
 @Composable
 private fun StepRing(steps: Int, goal: Int) {
     Ring(
-        steps.toFloat() / goal, SystemColors.Pink, Modifier.padding(top = 4.dp, bottom = 6.dp).size(124.dp), 15.dp
+        steps.toFloat() / goal, Elo.Action, Modifier.padding(top = 4.dp, bottom = 6.dp).size(124.dp), 15.dp
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(painterResource(R.drawable.ic_steps), null, Modifier.size(16.dp), tint = SystemColors.Pink)
+            Icon(painterResource(R.drawable.ic_steps), null, Modifier.size(16.dp), tint = Elo.Action)
             Text("%,d".format(steps), style = NumberStyle.copy(fontSize = 23.sp))
             Text(
                 if (steps >= goal) words(R.string.health_goal_reached) else words(R.string.health_of_goal).format(goal),

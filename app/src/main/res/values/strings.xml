@@ -397,4 +397,15 @@
     <string name="comp_heart">Heart rate %1$d</string>
     <string name="comp_sample_event">Lunch with Sam</string>
     <string name="comp_free">Free</string>
+    <string name="w_sunny">Sunny</string>
+    <string name="w_clear">Clear</string>
+    <string name="w_partly_cloudy">Partly cloudy</string>
+    <string name="w_cloudy">Cloudy</string>
+    <string name="w_fog">Fog</string>
+    <string name="w_rain">Rain</string>
+    <string name="w_snow">Snow</string>
+    <string name="w_storm">Thunderstorms</string>
+    <string name="w_high_low_feels">H:%1$d°  L:%2$d°  Feels %3$d°</string>
+    <string name="w_high_low">H:%1$d° L:%2$d°</string>
+    <string name="w_degrees">%1$d degrees, %2$s</string>
 </resources>

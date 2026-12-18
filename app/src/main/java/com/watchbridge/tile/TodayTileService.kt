@@ -38,7 +38,7 @@ class TodayTileService : GlanceTile() {
                 row(
                     icon(condition.icon, 26f, null), space(6f), text("$temperature°", 28f, bold = true), space(8f),
                     column(
-                        text(weather.place, 13f, bold = true), text("H:${weather.high}° L:${weather.low}°", 11f),
+                        text(weather.place, 13f, bold = true), text(words(R.string.w_high_low, weather.high, weather.low), 11f),
                         start = true
                     )
                 ),

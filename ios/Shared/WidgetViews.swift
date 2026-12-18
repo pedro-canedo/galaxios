@@ -44,7 +44,7 @@ extension WatchSnapshot {
                 sameDay ? .dateTime.hour().minute() : .dateTime.day().month(.abbreviated)
             )
         }
-        return isCharging ? "Charging" : name
+        return isCharging ? String(localized: "Charging") : name
     }
 }
 
@@ -77,7 +77,7 @@ struct TrainingView: View {
                             VStack {
                                 Spacer(minLength: 0)
                                 RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                    .fill(distance > 0 ? Color.orange : Color.primary.opacity(0.12))
+                                    .fill(distance > 0 ? Elo.tint : Color.primary.opacity(0.12))
                                     .frame(height: distance > 0 ? max(space.size.height * distance / longest, 6) : 4)
                                     .widgetAccentable()
                             }

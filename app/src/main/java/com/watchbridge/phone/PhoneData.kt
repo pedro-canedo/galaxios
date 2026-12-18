@@ -37,15 +37,18 @@ data class Weather(
     }
 }
 
-enum class Condition(val title: String, @DrawableRes val icon: Int) {
-    SUNNY("Sunny", R.drawable.ic_w_sun),
-    CLEAR("Clear", R.drawable.ic_w_moon),
-    PARTLY_CLOUDY("Partly Cloudy", R.drawable.ic_w_partly),
-    CLOUDY("Cloudy", R.drawable.ic_w_cloud),
-    FOG("Fog", R.drawable.ic_w_fog),
-    RAIN("Rain", R.drawable.ic_w_rain),
-    SNOW("Snow", R.drawable.ic_w_snow),
-    STORM("Thunderstorms", R.drawable.ic_w_storm);
+enum class Condition(@androidx.annotation.StringRes private val label: Int, @DrawableRes val icon: Int) {
+    SUNNY(R.string.w_sunny, R.drawable.ic_w_sun),
+    CLEAR(R.string.w_clear, R.drawable.ic_w_moon),
+    PARTLY_CLOUDY(R.string.w_partly_cloudy, R.drawable.ic_w_partly),
+    CLOUDY(R.string.w_cloudy, R.drawable.ic_w_cloud),
+    FOG(R.string.w_fog, R.drawable.ic_w_fog),
+    RAIN(R.string.w_rain, R.drawable.ic_w_rain),
+    SNOW(R.string.w_snow, R.drawable.ic_w_snow),
+    STORM(R.string.w_storm, R.drawable.ic_w_storm);
+
+    /** The condition in the watch's language. */
+    val title: String get() = com.watchbridge.words(label)
 
     companion object {
         /** From a WMO weather code. */
