@@ -60,6 +60,9 @@ final class Companion: ObservableObject {
     @Published var goalAlerts = UserDefaults.standard.object(forKey: "goalAlerts") as? Bool ?? true {
         didSet { UserDefaults.standard.set(goalAlerts, forKey: "goalAlerts") }
     }
+    @Published var nightAlerts = UserDefaults.standard.object(forKey: "nightAlerts") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(nightAlerts, forKey: "nightAlerts") }
+    }
 
     private var sharedSteps: StepsSnapshot?
     private var stepsReloadedAt = Date.distantPast
@@ -233,7 +236,15 @@ final class Companion: ObservableObject {
             if reading.kind == .ecg, reading.trace != nil {
                 reading.pdf = EcgPDF.write(reading, name: link.watch?.name)
             }
+            let isNew = !readings.history.contains { $0.id == reading.id }
             readings.add(reading)
+            // The night, in the morning: on the iPhone and, as its notification, on the wrist
+            if isNew, nightAlerts, reading.kind == .night, reading.date.timeIntervalSinceNow > -12 * 3_600 {
+                Alerts.show(
+                    Alerts.night, title: String(localized: "Your Night"),
+                    text: [reading.headline, reading.detail].compactMap { $0 }.joined(separator: " • ")
+                )
+            }
             Task {
                 // Health first: the watch keeps sending it until the iPhone says it's saved
                 if await link.health.save(reading: reading, watch: link.details?.model) {

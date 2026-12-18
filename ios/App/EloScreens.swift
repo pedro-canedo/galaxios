@@ -440,8 +440,11 @@ struct AlertsView: View {
                 Toggle(isOn: $companion.goalAlerts) {
                     IconLabel("Step Goal", symbol: "figure.walk", color: Elo.tint)
                 }
+                Toggle(isOn: $companion.nightAlerts) {
+                    IconLabel("Night Summary", symbol: "moon.zzz.fill", color: Elo.tint)
+                }
             } footer: {
-                Text("When the watch's battery is low or full, and when you reach your goal.")
+                Text("When the watch's battery is low or full, when you reach your goal, and in the morning, how your night went.")
             }
             if !isAllowed {
                 Section {
