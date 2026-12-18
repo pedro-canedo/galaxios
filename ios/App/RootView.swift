@@ -2,6 +2,9 @@ import SwiftUI
 
 struct RootView: View {
     @EnvironmentObject private var companion: Companion
+    @EnvironmentObject private var link: WatchLink
+    @AppStorage("welcomed") private var welcomed = false
+    @State private var showsWelcome = false
 
     var body: some View {
         TabView {
@@ -18,6 +21,25 @@ struct RootView: View {
             RemoteCameraView(camera: companion.camera) { companion.showsCamera = false }
         }
         .overlay(alignment: .top) { FindingBanner(finder: companion.finder) }
+        .background {
+            // A second full-screen cover on the TabView would clash with the camera's
+            Color.clear.fullScreenCover(isPresented: $showsWelcome) {
+                WelcomeView {
+                    welcomed = true
+                    showsWelcome = false
+                }
+                .environmentObject(link)
+                .environmentObject(companion)
+            }
+        }
+        .onAppear {
+            // Someone updating Elo with a watch already paired never sees it
+            if link.watch != nil { welcomed = true }
+            #if DEBUG
+            if Demo.isOn { return }
+            #endif
+            showsWelcome = !welcomed
+        }
     }
 }
 
@@ -45,55 +67,64 @@ private struct FindingBanner: View {
 struct ControlsView: View {
     @EnvironmentObject private var companion: Companion
     @EnvironmentObject private var link: WatchLink
-    @State private var alertsAllowed = true
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    Button {
-                        companion.findWatch(!companion.isWatchRinging)
-                    } label: {
-                        IconLabel(
-                            companion.isWatchRinging ? "Stop Sound" : "Find My Watch",
-                            symbol: "applewatch.radiowaves.left.and.right", color: Elo.confirm
-                        )
+                    NavigationLink { FindWatchView() } label: {
+                        LabeledContent {
+                            if link.place.isLeftBehind { Text("Left Behind").foregroundStyle(Elo.attention) }
+                        } label: {
+                            IconLabel("Find My Watch", symbol: "applewatch.radiowaves.left.and.right", color: Elo.tint)
+                        }
                     }
                     Toggle(isOn: doNotDisturb) {
                         IconLabel("Do Not Disturb on Watch", symbol: "moon.fill", color: Elo.tint)
                     }
-                    .disabled(!companion.canSetDoNotDisturb)
+                    .disabled(!link.canTalk || !companion.canSetDoNotDisturb)
                     Button { companion.showsCamera = true } label: {
-                        IconLabel("Camera for Watch", symbol: "camera.fill", color: .gray)
+                        IconLabel("Camera for Watch", symbol: "camera.fill", color: Elo.tint)
                     }
+                    .disabled(!link.canTalk)
+                } footer: { Text(controlsNote) }
+
+                Section {
                     NavigationLink { WatchDisplayView() } label: {
                         IconLabel("Display & Sound", symbol: "sun.max.fill", color: Elo.tint)
                     }
+                    .disabled(!link.canTalk)
+                    NavigationLink { AlertsView() } label: {
+                        IconLabel("Alerts", symbol: "bell", color: Elo.tint)
+                    }
+                    NavigationLink { GoalsView() } label: {
+                        IconLabel("Zones & Goals", symbol: "target", color: Elo.tint)
+                    }
                     NavigationLink { WatchAlarmsView() } label: {
-                        IconLabel("Alarms on Watch", symbol: "alarm.fill", color: Elo.attention)
+                        IconLabel("Alarms on Watch", symbol: "alarm.fill", color: Elo.tint)
                     }
+                    .disabled(!link.canTalk)
                     NavigationLink { WatchAppsView(apps: companion.watchApps) } label: {
-                        IconLabel("Apps on Watch", symbol: "square.grid.2x2.fill", color: .gray)
+                        IconLabel("Apps on Watch", symbol: "square.grid.2x2.fill", color: Elo.tint)
                     }
+                    .disabled(!link.canTalk)
                     NavigationLink { MusicToWatchView(music: companion.music) } label: {
-                        IconLabel("Music to Watch", symbol: "music.note", color: Elo.attention)
+                        IconLabel("Music to Watch", symbol: "music.note", color: Elo.tint)
                     }
-                } footer: { Text(controlsNote) }
-                .disabled(!link.canTalk)
-
-                Section {
-                    NavigationLink { WatchPlaceView(place: link.place) } label: {
-                        LabeledContent {
-                            if link.place.isLeftBehind { Text("Left Behind").foregroundStyle(Elo.attention) }
-                        } label: {
-                            IconLabel("Where You Left It", symbol: "mappin.and.ellipse", color: Elo.attention)
-                        }
+                    .disabled(!link.canTalk)
+                    NavigationLink { ShortcutsEditor(shortcuts: companion.shortcuts) } label: {
+                        IconLabel("Shortcuts on Watch", symbol: "bolt.fill", color: Elo.tint)
                     }
+                } header: {
+                    Text("Settings")
                 }
 
                 Section {
                     WeatherRow(weather: companion.weather)
                     AgendaRow(agenda: companion.agenda)
+                    NavigationLink { FaithView(faith: companion.faith) } label: {
+                        IconLabel("Verse and Prayer Times", symbol: "book.closed.fill", color: Elo.tint)
+                    }
                 } header: {
                     Text("Show on Watch")
                 } footer: {
@@ -101,69 +132,27 @@ struct ControlsView: View {
                 }
 
                 Section {
-                    NavigationLink { ShortcutsEditor(shortcuts: companion.shortcuts) } label: {
-                        IconLabel("Shortcuts on Watch", symbol: "bolt.fill", color: Elo.tint)
-                    }
-                } footer: {
-                    Text("Run your shortcuts from the watch.")
-                }
-
-                FaithSection(faith: companion.faith)
-
-                Section {
-                    Stepper(value: $companion.stepGoal, in: 1000...50_000, step: 500) {
-                        LabeledContent("Daily Steps", value: companion.stepGoal.formatted())
-                    }
-                } header: {
-                    Text("Goal")
-                }
-
-                Section {
-                    Toggle(isOn: $companion.batteryAlerts) {
-                        IconLabel("Watch Battery", symbol: "battery.25percent", color: Elo.confirm)
-                    }
-                    Toggle(isOn: $companion.goalAlerts) {
-                        IconLabel("Step Goal", symbol: "figure.walk", color: Elo.attention)
-                    }
-                    if !alertsAllowed {
-                        Button("Allow Notifications") {
-                            Task {
-                                if await !Alerts.ask(), let url = URL(string: UIApplication.openNotificationSettingsURLString) {
-                                    await UIApplication.shared.open(url)
-                                }
-                                alertsAllowed = await Alerts.areAllowed()
-                            }
+                    NavigationLink { HealthView() } label: {
+                        LabeledContent {
+                            HealthState(health: link.health)
+                        } label: {
+                            IconLabel("Apple Health", symbol: "heart", color: Elo.tint)
                         }
                     }
-                } header: {
-                    Text("Alerts")
-                } footer: {
-                    Text(alertsAllowed
-                        ? "When the watch's battery is low or full, and when you reach your goal."
-                        : "Notifications are off for Elo. Find iPhone and the camera need them too.")
-                }
-
-                Section {
-                    Stepper(value: $companion.maxHeartRate, in: 140...220) {
-                        LabeledContent("Maximum Heart Rate", value: "\(companion.maxHeartRate) bpm")
+                    NavigationLink { ShareView() } label: {
+                        IconLabel("Share with Watch", symbol: "square.and.arrow.up", color: Elo.tint)
+                    }
+                    NavigationLink { DataView() } label: {
+                        IconLabel("Data", symbol: "externaldrive", color: Elo.tint)
+                    }
+                    NavigationLink { AboutView() } label: {
+                        IconLabel("About Elo", symbol: "info.circle", color: Elo.tint)
                     }
                 } header: {
-                    Text("Heart Rate Zones")
-                } footer: {
-                    Text("A common estimate is 220 minus your age.")
-                }
-
-                Section {
-                    NavigationLink { WatchDetailsView() } label: {
-                        IconLabel(String(localized: "About \(link.watch?.name ?? String(localized: "Your Watch"))"), symbol: "info", color: Elo.tint)
-                    }
-                    ExportRow()
-                } footer: {
-                    Text("Workouts as GPX files, and the last 30 days of health data as a table.")
+                    Text(verbatim: "Elo")
                 }
             }
             .navigationTitle("Watch")
-            .task { alertsAllowed = await Alerts.areAllowed() }
         }
     }
 
@@ -172,8 +161,8 @@ struct ControlsView: View {
     }
 
     private var controlsNote: String {
-        if link.link != .connected { return "Your watch isn't connected right now." }
-        if !link.canTalk { return "Update Elo on your watch to use these." }
+        if link.link != .connected { return String(localized: "Your watch isn't connected right now.") }
+        if !link.canTalk { return String(localized: "Update Elo on your watch to use these.") }
         if !companion.canSetDoNotDisturb {
             return String(localized: "For Do Not Disturb, run install-watch.ps1 again, or allow Elo under Do Not Disturb access on the watch.")
         }
@@ -238,6 +227,16 @@ private struct AgendaRow: View {
     }
 }
 
+/// The verse and prayer times, on a screen of their own.
+private struct FaithView: View {
+    @ObservedObject var faith: FaithService
+
+    var body: some View {
+        List { FaithSection(faith: faith) }
+            .navigationTitle("Verse and Prayer Times")
+    }
+}
+
 /// Off unless someone turns it on: not everyone wants it.
 private struct FaithSection: View {
     @ObservedObject var faith: FaithService
@@ -274,10 +273,10 @@ private struct FaithSection: View {
     }
 
     private var footer: String {
-        var text = "Off unless you turn them on. The verse, in Arabic and English, shows on your watch and in the Verse widget; it comes from AlQuran Cloud. "
-        text += "Prayer times are worked out on this iPhone, for the Prayer Times widget"
-        if !faith.settings.place.isEmpty { text += ", in \(faith.settings.place)" }
-        return text + "."
+        var text = String(localized: "Off unless you turn them on. The verse, in Arabic and English, shows on your watch and in the Verse widget; it comes from AlQuran Cloud.")
+        text += " " + String(localized: "Prayer times are worked out on this iPhone, for the Prayer Times widget.")
+        if !faith.settings.place.isEmpty { text += " " + String(localized: "Place: \(faith.settings.place)") }
+        return text
     }
 }
 

@@ -136,8 +136,8 @@ struct WorkoutView: View {
             }
             if workout.ascent >= 1 { Stat("Elevation Gain", units.heightText(workout.ascent), units.heightName) }
             if let average = workout.averageHeartRate {
-                Stat("Average Heart Rate", "\(average)", "BPM")
-                Stat("Highest Heart Rate", "\(workout.heartRates.max() ?? average)", "BPM")
+                Stat("Average Heart Rate", "\(average)", "bpm")
+                Stat("Highest Heart Rate", "\(workout.heartRates.max() ?? average)", "bpm")
             }
             if workout.calories >= 1 { Stat("Calories", "\(Int(workout.calories))", "kcal") }
             if let effort = workout.effort(maxHeartRate: companion.maxHeartRate) { Stat("Effort", "\(effort)") }
@@ -166,7 +166,7 @@ struct WorkoutView: View {
             TraceCard(
                 title: "Heart Rate", color: Elo.attention, workout: workout, samples: rates, isDistance: isDistance,
                 touched: $touched
-            ) { "\(Int($0)) BPM" }
+            ) { "\(Int($0)) bpm" }
         }
         let heights = workout.points.indices.compactMap { index in
             workout.points[index].altitude.map {
@@ -259,11 +259,9 @@ enum RouteColoring: CaseIterable, Identifiable {
     }
 }
 
-/// One hue, from light for slow to dark for fast.
+/// Elo's violet, from light for slow to deep for fast.
 private let paceColors: [Color] = [
-    Color(red: 1.00, green: 0.80, blue: 0.60), Color(red: 1.00, green: 0.63, blue: 0.33),
-    Color(red: 0.96, green: 0.45, blue: 0.12), Color(red: 0.77, green: 0.29, blue: 0.04),
-    Color(red: 0.50, green: 0.16, blue: 0.00)
+    Color(hex: 0xD9CFFF), Color(hex: 0xBAAAFF), Color(hex: 0x8C74F0), Color(hex: 0x5B40C3), Color(hex: 0x2E1D73)
 ]
 
 private struct PaceLegend: View {
@@ -311,8 +309,8 @@ struct RouteMapView: View {
                     .stroke(piece.color, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
             }
             if let first = coordinates.first, let last = coordinates.last {
-                Annotation("Start", coordinate: first) { dot(.green) }.annotationTitles(.hidden)
-                Annotation("Finish", coordinate: last) { dot(.red) }.annotationTitles(.hidden)
+                Annotation("Start", coordinate: first) { dot(Elo.confirm) }.annotationTitles(.hidden)
+                Annotation("Finish", coordinate: last) { dot(Elo.attention) }.annotationTitles(.hidden)
             }
             if let touched, let coordinate = place(touched) {
                 Annotation("", coordinate: coordinate) {

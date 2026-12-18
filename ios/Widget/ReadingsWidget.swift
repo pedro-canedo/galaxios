@@ -72,13 +72,9 @@ struct ReadingsWidgetView: View {
 
     private func color(_ kind: String) -> Color {
         switch kind {
-        case "heart": .red
-        case "oxygen": .teal
-        case "skin", "sweat": .orange
-        case "hrv", "night": .indigo
-        case "body": .green
-        case "ecg": .pink
-        default: .cyan
+        case "heart", "ecg": Elo.attention
+        case "oxygen", "body": Elo.confirm
+        default: Elo.tint
         }
     }
 }

@@ -208,7 +208,7 @@ struct MusicToWatchView: View {
                         ProgressView(value: fraction)
                     }
                 case .finished(let count):
-                    Label("\(count) song\(count == 1 ? "" : "s") on your watch", systemImage: "checkmark.circle.fill")
+                    Label(count == 1 ? String(localized: "1 song on your watch") : String(localized: "\(count) songs on your watch"), systemImage: "checkmark.circle.fill")
                         .foregroundStyle(Elo.confirm)
                 case .failed(let problem):
                     Label(problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Elo.attention)

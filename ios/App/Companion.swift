@@ -276,9 +276,10 @@ final class Companion: ObservableObject {
         guard batteryAlerts, let alert = WatchAlert.of(old, new) else { return }
         switch alert {
         case .lowBattery(let percent):
-            Alerts.show(Alerts.battery, title: "Watch Battery Low", text: "\(percent)% left on \(new.name).")
+            let left = "\(percent)%"
+            Alerts.show(Alerts.battery, title: String(localized: "Watch Battery Low"), text: String(localized: "\(left) left on \(new.name)."))
         case .fullyCharged:
-            Alerts.show(Alerts.battery, title: "Watch Fully Charged", text: "\(new.name) is ready to wear.")
+            Alerts.show(Alerts.battery, title: String(localized: "Watch Fully Charged"), text: String(localized: "\(new.name) is ready to wear."))
         }
     }
 
@@ -297,7 +298,7 @@ final class Companion: ObservableObject {
             isReached = celebrates
         }
         if isReached, goalAlerts {
-            Alerts.show(Alerts.goal, title: "Step Goal Reached", text: "\(new.steps.formatted()) steps today. Well done!")
+            Alerts.show(Alerts.goal, title: String(localized: "Step Goal Reached"), text: String(localized: "\(new.steps.formatted()) steps today. Well done!"))
         }
         // iOS limits how often a widget may reload while the app is closed
         let isActive = UIApplication.shared.applicationState == .active
@@ -419,7 +420,7 @@ final class Companion: ObservableObject {
                 if showsCamera { tellCamera(camera.state) } else { showsCamera = true }
             } else {
                 wantsCamera = true
-                Alerts.show(Alerts.camera, title: "Camera", text: "Tap to open the camera for your watch.")
+                Alerts.show(Alerts.camera, title: String(localized: "Camera"), text: String(localized: "Tap to open the camera for your watch."))
                 link.send(Message.json("cam", ["s": "tap"]))
             }
         case "shot": camera.takePhoto()

@@ -40,10 +40,14 @@ private struct WorkoutFeed: View {
                     .padding(.top, 80)
                 } else {
                     LazyVStack(alignment: .leading, spacing: 16) {
-                        Picker("Sport", selection: $sport) {
-                            ForEach(SportGroup.allCases) { Text(LocalizedStringKey($0.rawValue)).tag($0) }
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(SportGroup.allCases) { group in
+                                    EloChip(title: group.rawValue, isOn: sport == group) { sport = group }
+                                }
+                            }
                         }
-                        .pickerStyle(.segmented)
+                        .scrollClipDisabled()
                         WeeklyCard(workouts: shown)
                         HStack(spacing: 12) {
                             NavigationLink { RecordsView(library: library) } label: {
@@ -214,7 +218,7 @@ private struct WorkoutCard: View {
                 }
                 Stat("Time", workout.active.clock)
                 if workout.distance <= 50, let rate = workout.averageHeartRate {
-                    Stat("Avg Heart Rate", "\(rate)", "BPM")
+                    Stat("Avg Heart Rate", "\(rate)", "bpm")
                 }
             }
             if workout.hasRoute {

@@ -182,7 +182,7 @@ enum Training {
 
 @MainActor
 enum RouteMap {
-    static let lineColor = UIColor(red: 1, green: 0.42, blue: 0.13, alpha: 1)
+    static let lineColor = UIColor(hex: 0x6E4FE0)
     private static let cache = NSCache<NSString, UIImage>()
 
     static func region(_ coordinates: [CLLocationCoordinate2D], padding: Double = 1.35) -> MKCoordinateRegion? {

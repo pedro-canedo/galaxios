@@ -56,20 +56,22 @@ jobs:
           xcrun simctl bootstatus "$SIM" -b
           xcrun simctl status_bar "$SIM" override --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularMode active --cellularBars 4
           xcrun simctl install "$SIM" "$RUNNER_TEMP/sim/Build/Products/Debug-iphonesimulator/Galaxios.app"
-          # English and Brazilian Portuguese, in both looks
-          for lang in en pt-BR; do
-            locale=$([ $lang = en ] && echo en_US || echo pt_BR)
-            for look in light dark; do
-              xcrun simctl ui "$SIM" appearance $look
-              for screen in home measure steps heart details workouts workout graphs records routes watch settings widget; do
-                xcrun simctl launch --terminate-running-process "$SIM" com.watchbridge.companion -demo $screen \
-                  -AppleLanguages "($lang)" -AppleLocale $locale
-                # Maps take a while to load
-                case $screen in workouts|workout|routes) sleep 15;; *) sleep 6;; esac
-                xcrun simctl io "$SIM" screenshot "$RUNNER_TEMP/screens/$lang-$screen-$look.png"
-              done
-            done
+          # Every screen in Brazilian Portuguese and dark; the main ones also light and in English
+          shoot() {
+            xcrun simctl ui "$SIM" appearance $3
+            locale=$([ $1 = en ] && echo en_US || echo pt_BR)
+            xcrun simctl launch --terminate-running-process "$SIM" com.watchbridge.companion -demo $2 \
+              -AppleLanguages "($1)" -AppleLocale $locale
+            # Maps take a while to load
+            case $2 in workouts|workout|routes) sleep 15;; *) sleep 6;; esac
+            xcrun simctl io "$SIM" screenshot "$RUNNER_TEMP/screens/$1-$2-$3.png"
+          }
+          for screen in welcome permissions connect home trends measure steps heart details workouts workout graphs \
+            records routes watch settings find alerts goals display alarms health share data about widget; do
+            shoot pt-BR $screen dark
           done
+          for screen in welcome home watch workouts trends; do shoot pt-BR $screen light; done
+          for screen in home watch; do shoot en $screen dark; done
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

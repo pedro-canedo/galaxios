@@ -13,9 +13,19 @@ struct HomeView: View {
                     if link.link == .bluetoothOff || link.link == .notAllowed || link.watch == nil {
                         ConnectCard()
                     }
-                    Text("Your Health")
-                        .font(.title3.bold())
-                        .padding(.top, 8)
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("Your Health").font(.title3.bold())
+                        Spacer()
+                        NavigationLink { TrendsView() } label: {
+                            HStack(spacing: 3) {
+                                Text("Trends")
+                                Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
+                            }
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(Elo.tint)
+                        }
+                    }
+                    .padding(.top, 8)
                     ActivityCard()
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
                         NavigationLink(value: Metric.heartRate) { MetricCard(metric: .heartRate) }
@@ -24,8 +34,8 @@ struct HomeView: View {
                         NavigationLink(value: Metric.energy) { MetricCard(metric: .energy) }
                     }
                     .buttonStyle(.plain)
+                    // Only while it's off: once on, it lives under Watch → Apple Health
                     HealthCard(health: link.health)
-                    ShareCard()
                 }
                 .padding(.horizontal)
                 .padding(.bottom, 24)
@@ -284,6 +294,10 @@ private struct HealthCard: View {
     @ObservedObject var health: HealthExporter
 
     var body: some View {
+        if health.state == .off { content }
+    }
+
+    private var content: some View {
         HStack(spacing: 12) {
             Image(systemName: "heart")
                 .font(.title3)
@@ -327,7 +341,7 @@ private struct HealthCard: View {
 }
 
 /// Sends the clipboard or a photo to the watch.
-private struct ShareCard: View {
+struct ShareCard: View {
     @EnvironmentObject private var link: WatchLink
     @State private var photo: PhotosPickerItem?
     @State private var picksFile = false

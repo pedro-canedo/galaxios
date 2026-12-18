@@ -67,8 +67,8 @@ final class WatchPlace: NSObject, ObservableObject {
         // iOS suspends the app soon after: the notification waits on its own, and goes if the watch comes back
         if alerts {
             Alerts.show(
-                Alerts.leftBehind, title: "Watch Left Behind",
-                text: "Your watch has been out of reach for two minutes. Open Elo to see where you left it.",
+                Alerts.leftBehind, title: String(localized: "Watch Left Behind"),
+                text: String(localized: "Your watch has been out of reach for two minutes. Open Elo to see where you left it."),
                 after: Double(Self.leftAfter.components.seconds)
             )
         }

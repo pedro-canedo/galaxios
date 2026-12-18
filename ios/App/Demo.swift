@@ -31,6 +31,19 @@ enum Demo {
         case "watch": AnyView(ControlsView())
         case "settings": AnyView(ControlsView().defaultScrollAnchor(.bottom))
         case "widget": AnyView(widgets)
+        case "welcome": AnyView(WelcomeView {})
+        case "permissions": AnyView(WelcomeView(start: 1) {})
+        case "connect": AnyView(WelcomeView(start: 2) {})
+        case "trends": AnyView(NavigationStack { TrendsView() })
+        case "find": AnyView(NavigationStack { FindWatchView() })
+        case "alerts": AnyView(NavigationStack { AlertsView() })
+        case "goals": AnyView(NavigationStack { GoalsView() })
+        case "health": AnyView(NavigationStack { HealthView() })
+        case "share": AnyView(NavigationStack { ShareView() })
+        case "data": AnyView(NavigationStack { DataView() })
+        case "about": AnyView(NavigationStack { AboutView() })
+        case "display": AnyView(NavigationStack { WatchDisplayView() })
+        case "alarms": AnyView(NavigationStack { WatchAlarmsView() })
         default: nil
         }
     }

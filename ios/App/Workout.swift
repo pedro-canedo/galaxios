@@ -309,7 +309,7 @@ enum HeartZone {
         switch index {
         case 0: return String(localized: "under \(String(limit(0))) BPM")
         case 4: return String(localized: "\(String(limit(3))) BPM and up")
-        default: return "\(limit(index - 1))–\(limit(index) - 1) BPM"
+        default: return "\(limit(index - 1))–\(limit(index) - 1) bpm"
         }
     }
 }

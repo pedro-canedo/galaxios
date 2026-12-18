@@ -81,7 +81,7 @@ enum Sharing {
     @MainActor
     static func receive(text: String) {
         UIPasteboard.general.string = text
-        Alerts.show(Alerts.shared, title: "Copied from Watch", text: text, sound: .default)
+        Alerts.show(Alerts.shared, title: String(localized: "Copied from Watch"), text: text, sound: .default)
     }
 
     /// Photos go to Photos, the rest to Galaxios in the Files app.
@@ -99,7 +99,7 @@ enum Sharing {
                     PHAssetCreationRequest.forAsset().addResource(with: isVideo ? .video : .photo, data: file.data, options: nil)
                 }
             }
-            Alerts.show(Alerts.shared, title: isVideo ? "Video from Watch" : "Photo from Watch", text: "Saved to Photos.")
+            Alerts.show(Alerts.shared, title: isVideo ? String(localized: "Video from Watch") : String(localized: "Photo from Watch"), text: String(localized: "Saved to Photos."))
         } else {
             saveToFiles(file.name, file.data)
         }
@@ -117,7 +117,7 @@ enum Sharing {
             number += 1
         }
         try? data.write(to: url)
-        Alerts.show(Alerts.shared, title: "File from Watch", text: "\(url.lastPathComponent) is in Files > On My iPhone > Elo.")
+        Alerts.show(Alerts.shared, title: String(localized: "File from Watch"), text: String(localized: "\(url.lastPathComponent) is in Files > On My iPhone > Elo."))
     }
 }
 
