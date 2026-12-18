@@ -399,6 +399,21 @@
                 android:resource="@drawable/ic_phone" />
         </service>
 
+        <!-- Measure tile: Elo Health's measurements, one tap each -->
+        <service
+            android:name=".tile.MeasureTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_m_heart"
+            android:label="@string/measure_tile_label"
+            android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+            <intent-filter>
+                <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
+            </intent-filter>
+            <meta-data
+                android:name="androidx.wear.tiles.PREVIEW"
+                android:resource="@drawable/ic_m_heart" />
+        </service>
+
         <!-- Rest timer tile: presets one swipe from the watch face -->
         <service
             android:name=".tile.RestTimerTileService"
@@ -463,6 +478,13 @@
             android:theme="@android:style/Theme.NoDisplay" />
 
         <!-- Launched by the tile's Reconnect chip; tiles can only start activities -->
+        <activity
+            android:name=".tile.MeasureLaunchActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
         <activity
             android:name=".tile.ReconnectActivity"
             android:exported="true"

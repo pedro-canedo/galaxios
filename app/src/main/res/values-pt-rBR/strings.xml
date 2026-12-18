@@ -396,4 +396,10 @@
     <string name="hs_pressure">Pressão arterial, pedida pelo iPhone</string>
     <string name="home_watch_battery">Relógio %1$d%%</string>
     <string name="home_iphone_short">iPhone</string>
+    <string name="measure_tile_label">Medições</string>
+    <string name="tile_measure">Medir</string>
+    <string name="tile_m_heart">Batimento</string>
+    <string name="tile_m_oxygen">Oxigênio</string>
+    <string name="tile_m_ecg">ECG</string>
+    <string name="tile_m_body">Corpo</string>
 </resources>

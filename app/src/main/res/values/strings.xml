@@ -421,4 +421,10 @@
     <string name="hs_pressure">Blood pressure, from your iPhone</string>
     <string name="home_watch_battery">Watch %1$d%%</string>
     <string name="home_iphone_short">iPhone</string>
+    <string name="measure_tile_label">Measure</string>
+    <string name="tile_measure">Measure</string>
+    <string name="tile_m_heart">Heart</string>
+    <string name="tile_m_oxygen">Oxygen</string>
+    <string name="tile_m_ecg">ECG</string>
+    <string name="tile_m_body">Body</string>
 </resources>
