@@ -100,7 +100,7 @@ final class WorkoutTests: XCTestCase {
         XCTAssertEqual(run.effort(maxHeartRate: 190), 30)
         XCTAssertEqual(HeartZone.index(of: 80, max: 190), 0)
         XCTAssertEqual(HeartZone.index(of: 190, max: 190), 4)
-        XCTAssertEqual(HeartZone.range(2, max: 200), "140–159 BPM")
+        XCTAssertEqual(HeartZone.range(2, max: 200), "140–159 bpm")
     }
 
     func testUnits() {
