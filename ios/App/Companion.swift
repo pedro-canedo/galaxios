@@ -247,6 +247,11 @@ final class Companion: ObservableObject {
             if json["ok"] as? Bool != true {
                 readings.asked = nil
                 readings.problem = String(localized: "Elo Health isn't on the watch. SETUP.md says how to add it.")
+            } else if json["closed"] as? Bool == true {
+                let kind = (json["kind"] as? String).flatMap(WatchReading.Kind.init(rawValue:))
+                if readings.asked == kind { readings.asked = nil }
+                readings.isOpenOnWatch = false
+                readings.closedOnWatch = kind
             } else if json["open"] as? Bool == true {
                 readings.isOpenOnWatch = true
             }
@@ -387,6 +392,7 @@ final class Companion: ObservableObject {
         readings.problem = nil
         readings.result = nil
         readings.isOpenOnWatch = false
+        readings.closedOnWatch = nil
         readings.askedAt = .now
         if link.send(Message.json("measure", ["kind": kind.rawValue, "minutes": minutes])) {
             readings.asked = kind
@@ -395,6 +401,13 @@ final class Companion: ObservableObject {
             readings.problem = String(localized: "The watch isn't connected.")
             return false
         }
+    }
+
+    /// The iPhone closed its measurement screen: the watch's closes too.
+    func closeMeasurement() {
+        readings.asked = nil
+        readings.isOpenOnWatch = false
+        link.send(Message.json("measureClose", [:]))
     }
 
     func setDoNotDisturb(_ on: Bool) {

@@ -282,6 +282,8 @@ object PhoneLink {
 
     /** From Galaxios Health. Kept until the iPhone says it has it, so none is lost while apart. */
     /** Elo Health opened the measurement the iPhone asked for. */
+    fun sendMeasuringClosed(kind: String) = send("measuring") { put("kind", kind); put("ok", true); put("closed", true) }
+
     fun sendMeasuringOpened(kind: String) = send("measuring") {
         put("kind", kind)
         put("ok", true)
@@ -432,6 +434,7 @@ object PhoneLink {
                 put("kind", json.getString("kind"))
                 put("ok", HealthSensors.startFromPhone(app, json.getString("kind"), json.optInt("minutes")))
             }
+            "measureClose" -> HealthSensors.closeFromPhone(app)
             "night" -> HealthSensors.setNight(app, json)
             "apps?" -> {
                 appsWanted = true

@@ -198,6 +198,8 @@ final class WatchReadings: ObservableObject {
     @Published var askedAt: Date?
     /// The watch has the measurement on screen.
     @Published var isOpenOnWatch = false
+    /// The measurement was closed on the watch: the iPhone's screen closes too.
+    @Published var closedOnWatch: WatchReading.Kind?
     /// What the measurement asked for here came back with, until it's been seen.
     @Published var result: WatchReading?
 

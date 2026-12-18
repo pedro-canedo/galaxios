@@ -30,7 +30,11 @@ struct MeasureView: View {
             }
         }
         .navigationTitle("Measurements")
-        .sheet(item: $measuring, onDismiss: { readings.result = nil }) { kind in
+        .sheet(item: $measuring, onDismiss: {
+            // Closed here (Done, Cancel or a swipe), unless the watch closed it first
+            if readings.closedOnWatch == nil { companion.closeMeasurement() }
+            readings.result = nil
+        }) { kind in
             MeasuringSheet(readings: readings, kind: kind)
         }
     }
@@ -129,7 +133,6 @@ struct MeasuringSheet: View {
             .card()
             Spacer(minLength: 0)
             Button {
-                if result == nil { readings.asked = nil }
                 dismiss()
             } label: {
                 if result != nil { Text("Done") } else { Text("Cancel") }
@@ -145,6 +148,9 @@ struct MeasuringSheet: View {
         .animation(.smooth, value: readings.isOpenOnWatch)
         .animation(.smooth, value: waitedLong)
         .sensoryFeedback(.success, trigger: result?.id)
+        .onChange(of: readings.closedOnWatch) { _, closed in
+            if closed == kind { dismiss() }
+        }
         .onChange(of: result?.id) { _, id in
             // Done: nothing is pending any more, on this screen or in the list
             if id != nil, readings.asked == kind { readings.asked = nil }

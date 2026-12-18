@@ -57,6 +57,14 @@ object Galaxios {
         )
     }
 
+    /** Tells Elo the measurement the iPhone asked for was closed on the watch, so the iPhone closes too. */
+    fun closed(context: Context, kind: Kind) {
+        context.sendBroadcast(
+            Intent("com.watchbridge.action.HEALTH_CLOSED").setPackage(PACKAGE).putExtra("kind", kind.name.lowercase()),
+            PERMISSION
+        )
+    }
+
     fun deliver(context: Context, reading: Reading) {
         if (reading.kind.onDemand || reading.kind == Kind.NIGHT || reading.kind == Kind.SWEAT) {
             context.getSharedPreferences("health", Context.MODE_PRIVATE).edit()

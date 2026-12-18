@@ -87,6 +87,23 @@ class ProbeActivity : ComponentActivity() {
         Log.i(TAG, "Supported: $types")
         val colors = setOf(PpgType.GREEN, PpgType.IR, PpgType.RED)
 
+        // "pair": only ECG and pulse together, for 30 s, named by the time, to repeat
+        if (intent.getStringExtra("mode") == "pair") {
+            step = "Fingertip on the top key\nECG and pulse, 30 s"
+            delay(2_000)
+            val name = "pair-" + System.currentTimeMillis()
+            record(
+                name, 30,
+                listOf(
+                    tracker(service, HealthTrackerType.ECG_ON_DEMAND, null),
+                    tracker(service, HealthTrackerType.PPG_ON_DEMAND, setOf(PpgType.GREEN))
+                )
+            )
+            step = "Done. You can take your finger off."
+            Log.i(TAG, "Done $name")
+            return
+        }
+
         step = "1/3 · Keep still\nPulse, on demand"
         record("ppg-on-demand", 12, listOf(tracker(service, HealthTrackerType.PPG_ON_DEMAND, colors)))
 

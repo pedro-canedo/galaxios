@@ -25,6 +25,8 @@ object HealthSensors {
     const val ACTION_READING = "com.watchbridge.action.HEALTH_READING"
     /** Elo Health says it opened a measurement the iPhone asked for. */
     const val ACTION_OPENED = "com.watchbridge.action.HEALTH_OPENED"
+    /** Elo Health says a measurement the iPhone asked for was closed on the watch. */
+    const val ACTION_CLOSED = "com.watchbridge.action.HEALTH_CLOSED"
     @Volatile private var openedAt = 0L
     private const val CHANNEL = "measure"
     private const val NOTIFICATION_ID = 7301
@@ -145,6 +147,12 @@ object HealthSensors {
         )
     }
 
+    /** The iPhone closed its measurement screen: the watch's closes too, and its request goes. */
+    fun closeFromPhone(context: Context) {
+        clearRequest(context)
+        context.sendBroadcast(Intent("com.watchbridge.health.CLOSE_MEASURE").setPackage(PACKAGE), PERMISSION)
+    }
+
     fun clearRequest(context: Context) =
         context.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
 
@@ -156,6 +164,10 @@ object HealthSensors {
                     context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("night", it).apply()
                 }
                 PhoneLink.sendState()
+                return
+            }
+            if (intent.action == ACTION_CLOSED) {
+                intent.getStringExtra("kind")?.let { PhoneLink.sendMeasuringClosed(it) }
                 return
             }
             if (intent.action == ACTION_OPENED) {

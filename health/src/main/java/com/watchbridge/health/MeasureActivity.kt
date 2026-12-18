@@ -1,7 +1,9 @@
 package com.watchbridge.health
 
 import android.Manifest
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.IntentFilter
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -78,6 +80,15 @@ class MeasureActivity : ComponentActivity() {
     /** Counts the iPhone's requests, so a new one moves the open screen to it. */
     private var requests by mutableIntStateOf(0)
     private val askSensors = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    /** Closed from the iPhone: it knows already, so the watch doesn't tell it. */
+    private var closedByPhone = false
+    private val closeFromPhone = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (asked == null) return
+            closedByPhone = true
+            finish()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -86,6 +97,7 @@ class MeasureActivity : ComponentActivity() {
         setShowWhenLocked(true)
         setTurnScreenOn(true)
         sensors = Sensors(this)
+        registerReceiver(closeFromPhone, IntentFilter(ACTION_CLOSE), Galaxios.PERMISSION, null, RECEIVER_EXPORTED)
         read(intent)
         if (checkSelfPermission(Manifest.permission.BODY_SENSORS) != PackageManager.PERMISSION_GRANTED) {
             askSensors.launch(Manifest.permission.BODY_SENSORS)
@@ -113,7 +125,8 @@ class MeasureActivity : ComponentActivity() {
                     composable("measure/{kind}") { entry ->
                         val kind = Kind.valueOf(entry.arguments?.getString("kind") ?: Kind.HEART.name)
                         Measure(
-                            kind, sensors, profile(this@MeasureActivity), onReading = ::deliver, onClose = { close() },
+                            kind, sensors, profile(this@MeasureActivity), fromPhone = kind == asked,
+                            onReading = ::deliver, onClose = { close() },
                             onProfile = { nav.navigate("profile") }
                         )
                     }
@@ -139,6 +152,10 @@ class MeasureActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        runCatching { unregisterReceiver(closeFromPhone) }
+        // Closed here, on a measurement the iPhone asked for: its screen closes too
+        val kind = asked
+        if (isFinishing && kind != null && !closedByPhone) Galaxios.closed(this, kind)
         sensors.close()
         super.onDestroy()
     }
@@ -163,6 +180,8 @@ class MeasureActivity : ComponentActivity() {
     companion object {
         const val GALAXIOS = "com.watchbridge"
         const val ACTION_READING = "com.watchbridge.action.HEALTH_READING"
+        /** From Elo: the iPhone closed its measurement screen. */
+        const val ACTION_CLOSE = "com.watchbridge.health.CLOSE_MEASURE"
         const val PERMISSION_READINGS = "com.watchbridge.permission.HEALTH_READINGS"
         const val EXTRA_READING = "reading"
         const val EXTRA_KIND = "kind"
@@ -305,11 +324,13 @@ private fun Countdown(progress: Float, seconds: Int, size: Int = 60) {
 @Composable
 private fun Measure(
     kind: Kind, sensors: Sensors, profile: Profile?, onReading: (Reading) -> Unit, onClose: () -> Unit,
-    onProfile: () -> Unit
+    onProfile: () -> Unit, fromPhone: Boolean = false
 ) {
     val context = LocalContext.current
     var state by remember(kind) { mutableStateOf<Measuring?>(null) }
-    var started by remember(kind) { mutableStateOf(kind.startsAtOnce) }
+    // Asked for on the iPhone, Measure there was the start; body composition still waits for the
+    // fingers on both keys
+    var started by remember(kind) { mutableStateOf(kind.startsAtOnce || (fromPhone && kind != Kind.BODY)) }
     var attempt by remember(kind) { mutableIntStateOf(0) }
 
     if (started) LaunchedEffect(kind, attempt) {
